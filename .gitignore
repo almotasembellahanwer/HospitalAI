@@ -1,0 +1,44 @@
+# Override global ~/.gitignore_global (which ignores TODO.md): the task list is tracked
+!tasks/todo.md
+
+# Secrets & local config
+.env
+*.local.json
+appsettings.*.local.json
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+*.trx
+coverage*/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+
+# IDE / OS
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
