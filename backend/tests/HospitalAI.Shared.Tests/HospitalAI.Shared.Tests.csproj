@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Shared\HospitalAI.Shared.Kernel\HospitalAI.Shared.Kernel.csproj" />
+    <ProjectReference Include="..\..\src\Shared\HospitalAI.Shared.Infrastructure\HospitalAI.Shared.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

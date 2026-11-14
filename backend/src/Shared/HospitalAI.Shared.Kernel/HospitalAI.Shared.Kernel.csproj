@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- No dependencies: Domain projects reference this, and Domain must stay framework-free. -->
+</Project>

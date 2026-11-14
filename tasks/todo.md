@@ -18,14 +18,15 @@ Root files that every later task relies on.
 
 ### T2: Backend solution + Shared Kernel + Host  ·  M  ·  Deps: T1
 The solution, shared settings, CQRS plumbing, and a runnable host with no modules yet.
-- [ ] `HospitalAI.slnx` with Host, Shared.Kernel, and Shared.Infrastructure; `Directory.Build.props` (net10.0, nullable, TreatWarningsAsErrors) and `Directory.Packages.props`
-- [ ] Kernel: `Entity`, `Result`/`Result<T>`/`Error`, `ICommand`/`IQuery` and handler interfaces; Infrastructure: FluentValidation decorator, `IModule` registration, `Result → IResult` mapping to ProblemDetails
-- [ ] Host serves `GET /health` → 200 and returns RFC 9457 ProblemDetails for unhandled errors
+- [x] `HospitalAI.slnx` with Host, Shared.Kernel, and Shared.Infrastructure; `Directory.Build.props` (net10.0, nullable, TreatWarningsAsErrors) and `Directory.Packages.props`
+- [x] Kernel: `Result`/`Result<T>`/`Error`, `ICommand`/`IQuery` and handler interfaces; Infrastructure: FluentValidation decorator, `Result → IResult` mapping to ProblemDetails. *(`Entity` and `IModule` moved to T3, where they're first used.)*
+- [x] Host serves `GET /health` → 200 and returns RFC 9457 ProblemDetails for unhandled errors
 **Verify:** `dotnet build HospitalAI.slnx` (0 warnings); `dotnet test` (kernel unit tests: Result and the validation decorator); `curl :5080/health`
 **Files:** `Directory.Build.props`, `Directory.Packages.props`, `Kernel/Result.cs`, `Kernel/Cqrs.cs`, `Infrastructure/ValidationDecorator.cs` (+ `Program.cs`)
 
 ### T3: Identity module scaffold  ·  M  ·  Deps: T2
 The first module, which sets the template every other module copies.
+- [ ] Add `Entity` (Kernel) and `IModule` (Shared.Infrastructure), carried over from T2
 - [ ] Five projects (Domain, Application, Infrastructure, Presentation, Contracts) wired into the Host via `IModule`
 - [ ] `IdentityDbContext` on schema `identity` with User (FullName, Role, PreferredLanguage, IsActive) and an initial migration
 - [ ] Development seed: `admin@hospital.local` (Admin) and `doctor@hospital.local` (Doctor), with passwords from user-secrets

@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Bootstrapper/">
+    <Project Path="src/Bootstrapper/HospitalAI.Host/HospitalAI.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/HospitalAI.Shared.Infrastructure/HospitalAI.Shared.Infrastructure.csproj" />
+    <Project Path="src/Shared/HospitalAI.Shared.Kernel/HospitalAI.Shared.Kernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HospitalAI.Host.Tests/HospitalAI.Host.Tests.csproj" />
+    <Project Path="tests/HospitalAI.Shared.Tests/HospitalAI.Shared.Tests.csproj" />
+  </Folder>
+</Solution>
