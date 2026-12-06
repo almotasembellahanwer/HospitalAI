@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 // RFC 9457 problem details for unhandled exceptions and empty error responses (404, 405, ...).
 // Source: https://learn.microsoft.com/aspnet/core/fundamentals/error-handling-api
 builder.Services.AddProblemDetails();
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddApplicationPart(typeof(HospitalAI.Modules.Identity.Presentation.AuthController).Assembly);
 
 var modules = builder.Services.AddModules(builder.Configuration, [new IdentityModule()]);
 
@@ -18,8 +18,10 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }));
+app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapControllers();
 
 await app.InitializeModulesAsync(modules);

@@ -16,6 +16,7 @@
     <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Presentation/HospitalAI.Modules.Identity.Presentation.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HospitalAI.ArchitectureTests/HospitalAI.ArchitectureTests.csproj" />
     <Project Path="tests/HospitalAI.Host.Tests/HospitalAI.Host.Tests.csproj" />
     <Project Path="tests/HospitalAI.Modules.Identity.Tests/HospitalAI.Modules.Identity.Tests.csproj" />
     <Project Path="tests/HospitalAI.Shared.Tests/HospitalAI.Shared.Tests.csproj" />

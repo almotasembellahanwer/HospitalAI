@@ -34,7 +34,7 @@ The first module, which sets the template every other module copies.
 **Files:** `User.cs`, `IdentityDbContext.cs`, `IdentityModule.cs`, `IdentitySeeder.cs`, migration
 
 ### T4: Auth endpoints + architecture tests  ·  M  ·  Deps: T3
-- [ ] `POST /api/auth/login|logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` with cookie auth (HttpOnly, SameSite=Strict)
+- [x] `POST /api/auth/login|logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` with cookie auth (HttpOnly, SameSite=Strict)
 - [ ] Unauthenticated → 401 everywhere except login; `Roles` policy helpers for Admin/Doctor
 - [ ] `HospitalAI.ArchitectureTests`: layer direction, Contracts-only cross-module refs, Domain free of EF/ASP.NET, CQRS handler rules
 **Verify:** `dotnet test` (integration tests with Testcontainers: login ok/bad password, me, 401, language persists; architecture tests green)

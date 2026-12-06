@@ -30,7 +30,10 @@ public sealed class IdentityModule : IModule
             connectionString,
             npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", IdentityDbContext.Schema)));
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUserReadModel, UserReadModel>();
         services.AddScoped<IdentitySeeder>();
+        IdentityAuthentication.Add(services);
         services.AddCqrsHandlers(typeof(IPasswordHasher).Assembly);
     }
 

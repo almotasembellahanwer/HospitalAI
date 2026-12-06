@@ -28,6 +28,7 @@ public class ResultHttpExtensionsTests
     [Theory]
     [InlineData(ErrorType.NotFound, StatusCodes.Status404NotFound)]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
+    [InlineData(ErrorType.Unauthorized, StatusCodes.Status401Unauthorized)]
     [InlineData(ErrorType.Forbidden, StatusCodes.Status403Forbidden)]
     [InlineData(ErrorType.Unavailable, StatusCodes.Status503ServiceUnavailable)]
     [InlineData(ErrorType.Failure, StatusCodes.Status400BadRequest)]
