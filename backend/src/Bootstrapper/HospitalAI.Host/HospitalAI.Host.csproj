@@ -3,6 +3,11 @@
     <UserSecretsId>hospitalai-host</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\Shared\HospitalAI.Shared.Infrastructure\HospitalAI.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\HospitalAI.Modules.Identity.Infrastructure\HospitalAI.Modules.Identity.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\HospitalAI.Modules.Identity.Presentation\HospitalAI.Modules.Identity.Presentation.csproj" />
   </ItemGroup>
 </Project>
