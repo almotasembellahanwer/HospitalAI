@@ -1,25 +1,27 @@
-import { useTranslation } from 'react-i18next'
 import { Route, Routes } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { setLanguage } from '@/lib/i18n'
-
-function Home() {
-  const { t } = useTranslation()
-  return (
-    <main className="ps-4 pe-4 pt-4">
-      <h1 className="text-xl font-semibold">{t('app.title')}</h1>
-      <p>{t('home.welcome')}</p>
-      <Button variant="outline" onClick={() => setLanguage('ar')}>
-        {t('language.ar')}
-      </Button>
-    </main>
-  )
-}
+import { HomeRedirect, RequireAuth, RequireRole } from '@/components/guards'
+import { SessionExpiry } from '@/components/SessionExpiry'
+import { AiSettingsPage } from '@/features/admin/AiSettingsPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { DoctorHome, PatientsPlaceholder } from '@/features/doctor/DoctorHome'
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="*" element={<Home />} />
-    </Routes>
+    <>
+      <SessionExpiry />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<RequireAuth />}>
+          <Route element={<RequireRole role="Doctor" />}>
+            <Route path="/" element={<DoctorHome />} />
+            <Route path="/patients" element={<PatientsPlaceholder />} />
+          </Route>
+          <Route element={<RequireRole role="Admin" />}>
+            <Route path="/admin/ai-settings" element={<AiSettingsPage />} />
+          </Route>
+          <Route path="*" element={<HomeRedirect />} />
+        </Route>
+      </Routes>
+    </>
   )
 }
