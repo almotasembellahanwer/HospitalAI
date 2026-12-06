@@ -1,5 +1,32 @@
 {
   "app": { "title": "HospitalAI" },
   "home": { "welcome": "Welcome" },
-  "language": { "en": "English", "ar": "Arabic" }
+  "language": { "en": "English", "ar": "Arabic", "changeFailed": "Could not change the language. Try again." },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in...",
+    "emailRequired": "Email is required",
+    "passwordRequired": "Password is required",
+    "invalidCredentials": "Email or password is incorrect.",
+    "failed": "Something went wrong. Try again."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "doctorHome": "Home",
+    "patients": "Patients",
+    "aiSettings": "AI settings",
+    "logout": "Sign out"
+  },
+  "pages": {
+    "doctorHome": "Doctor home",
+    "patients": "Patients",
+    "aiSettings": "AI settings"
+  },
+  "errors": {
+    "forbidden": "You do not have access to this page.",
+    "loading": "Loading..."
+  }
 }

@@ -20,6 +20,8 @@ export function setUnauthenticatedHandler(handler: UnauthenticatedHandler) {
   unauthenticatedHandler = handler
 }
 
+export const loginPath = '/auth/login'
+
 const genericTitle = 'Something went wrong'
 
 async function toApiError(response: Response) {
@@ -49,6 +51,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, genericTitle)
   }
 
+  if (response.status === 401 && path === loginPath) throw await toApiError(response)
   if (response.status === 401) {
     unauthenticatedHandler()
     throw new ApiError(401, 'Unauthorized')

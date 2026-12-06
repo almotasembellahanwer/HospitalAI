@@ -76,4 +76,15 @@ describe('api client', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error.title).toBe('Something went wrong')
   })
+
+  it('does not call the unauthenticated handler for the login request and keeps its message', async () => {
+    const handler = vi.fn()
+    setUnauthenticatedHandler(handler)
+    mockFetch(Response.json({ title: 'Unauthorized', detail: 'Email or password is incorrect.' }, { status: 401 }))
+    await expect(api.post('/auth/login', {})).rejects.toMatchObject({
+      status: 401,
+      detail: 'Email or password is incorrect.',
+    })
+    expect(handler).not.toHaveBeenCalled()
+  })
 })
