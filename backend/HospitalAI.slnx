@@ -15,10 +15,18 @@
     <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Infrastructure/HospitalAI.Modules.Identity.Infrastructure.csproj" />
     <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Presentation/HospitalAI.Modules.Identity.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Patients/">
+    <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Application/HospitalAI.Modules.Patients.Application.csproj" />
+    <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Contracts/HospitalAI.Modules.Patients.Contracts.csproj" />
+    <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Domain/HospitalAI.Modules.Patients.Domain.csproj" />
+    <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Infrastructure/HospitalAI.Modules.Patients.Infrastructure.csproj" />
+    <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Presentation/HospitalAI.Modules.Patients.Presentation.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HospitalAI.ArchitectureTests/HospitalAI.ArchitectureTests.csproj" />
     <Project Path="tests/HospitalAI.Host.Tests/HospitalAI.Host.Tests.csproj" />
     <Project Path="tests/HospitalAI.Modules.Identity.Tests/HospitalAI.Modules.Identity.Tests.csproj" />
+    <Project Path="tests/HospitalAI.Modules.Patients.Tests/HospitalAI.Modules.Patients.Tests.csproj" />
     <Project Path="tests/HospitalAI.Shared.Tests/HospitalAI.Shared.Tests.csproj" />
   </Folder>
 </Solution>

@@ -33,8 +33,8 @@ public class ArchitectureTests
         return data;
     }
 
-    private static IEnumerable<string> ModuleNames() =>
-        ModuleAssemblies.Value.Select(ModuleOf).Distinct().OrderBy(n => n);
+    private static string[] ModuleNames() =>
+        [.. ModuleAssemblies.Value.Select(ModuleOf).Distinct().OrderBy(n => n)];
 
     public static TheoryData<string, string> ModuleLayerPairs()
     {
@@ -164,6 +164,21 @@ public class ArchitectureTests
             .ToList();
 
         Assert.Empty(trackingReads);
+    }
+
+    [Fact]
+    public void The_module_set_covers_identity_and_patients()
+    {
+        Assert.Equal(["Identity", "Patients"], ModuleNames());
+    }
+
+    [Theory]
+    [MemberData(nameof(ModuleData))]
+    public void Contracts_depend_on_no_layer_of_their_module(string module)
+    {
+        var forbidden = Layers.Select(l => $"HospitalAI.Modules.{module}.{l}").ToArray();
+
+        Assert.Empty(FailingTypes(LayerAssembly(module, "Contracts"), forbidden));
     }
 
     [Fact]

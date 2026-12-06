@@ -9,5 +9,7 @@
     <ProjectReference Include="..\..\Shared\HospitalAI.Shared.Infrastructure\HospitalAI.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\HospitalAI.Modules.Identity.Infrastructure\HospitalAI.Modules.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Identity\HospitalAI.Modules.Identity.Presentation\HospitalAI.Modules.Identity.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\Patients\HospitalAI.Modules.Patients.Infrastructure\HospitalAI.Modules.Patients.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Patients\HospitalAI.Modules.Patients.Presentation\HospitalAI.Modules.Patients.Presentation.csproj" />
   </ItemGroup>
 </Project>
