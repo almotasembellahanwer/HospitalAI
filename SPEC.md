@@ -81,7 +81,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 
 | Method & route | Role | Purpose |
 |---|---|---|
-| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | any | Session |
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` | any | Session and language preference |
 | `GET /api/patients?search=&page=` · `GET /api/patients/{id}` · `POST /api/patients` · `PUT /api/patients/{id}` | Doctor | Patients |
 | `GET /api/appointments?date=&doctorId=` · `POST /api/appointments` · `PATCH /api/appointments/{id}/status` | Doctor | Appointments |
 | `GET /api/patients/{id}/visits` · `POST /api/visits` · `PUT /api/visits/{id}` · `POST /api/visits/{id}/sign` | Doctor | Visit notes. Signed notes return `409` on edit. |
