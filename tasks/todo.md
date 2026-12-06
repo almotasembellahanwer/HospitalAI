@@ -26,30 +26,30 @@ The solution, shared settings, CQRS plumbing, and a runnable host with no module
 
 ### T3: Identity module scaffold  ·  M  ·  Deps: T2
 The first module, which sets the template every other module copies.
-- [ ] Add `Entity` (Kernel) and `IModule` (Shared.Infrastructure), carried over from T2
-- [ ] Five projects (Domain, Application, Infrastructure, Presentation, Contracts) wired into the Host via `IModule`
-- [ ] `IdentityDbContext` on schema `identity` with User (FullName, Role, PreferredLanguage, IsActive) and an initial migration
-- [ ] Development seed: `admin@hospital.local` (Admin) and `doctor@hospital.local` (Doctor), with passwords from user-secrets
+- [x] Add `Entity` (Kernel) and `IModule` (Shared.Infrastructure), carried over from T2
+- [x] Five projects (Domain, Application, Infrastructure, Presentation, Contracts) wired into the Host via `IModule`
+- [x] `IdentityDbContext` on schema `identity` with User (FullName, Role, PreferredLanguage, IsActive) and an initial migration
+- [x] Development seed: `admin@hospital.local` (Admin) and `doctor@hospital.local` (Doctor), with passwords from user-secrets
 **Verify:** `dotnet run` applies the migration; `psql` shows the `identity` schema with 2 users
 **Files:** `User.cs`, `IdentityDbContext.cs`, `IdentityModule.cs`, `IdentitySeeder.cs`, migration
 
 ### T4: Auth endpoints + architecture tests  ·  M  ·  Deps: T3
-- [ ] `POST /api/auth/login|logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` with cookie auth (HttpOnly, SameSite=Strict)
-- [ ] Unauthenticated → 401 everywhere except login; `Roles` policy helpers for Admin/Doctor
-- [ ] `HospitalAI.ArchitectureTests`: layer direction, Contracts-only cross-module refs, Domain free of EF/ASP.NET, CQRS handler rules
+- [x] `POST /api/auth/login|logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` with cookie auth (HttpOnly, SameSite=Strict)
+- [x] Unauthenticated → 401 everywhere except login; `Roles` policy helpers for Admin/Doctor
+- [x] `HospitalAI.ArchitectureTests`: layer direction, Contracts-only cross-module refs, Domain free of EF/ASP.NET, CQRS handler rules
 **Verify:** `dotnet test` (integration tests with Testcontainers: login ok/bad password, me, 401, language persists; architecture tests green)
-**Files:** `AuthEndpoints.cs`, `LoginCommand.cs`, `SetLanguageCommand.cs`, `GetCurrentUserQuery.cs`, `ArchitectureTests.cs`
+**Files:** `AuthController.cs`, `LoginCommand.cs`, `SetLanguageCommand.cs`, `GetCurrentUserQuery.cs`, `ArchitectureTests.cs`
 
 ### T5: AI service skeleton  ·  S  ·  Deps: none (parallel)
-- [ ] `uv` project, FastAPI app, `pydantic-settings` config (API key, Ollama URL, timeouts)
-- [ ] `X-Api-Key` dependency on all `/v1/*` routes → 401 when missing or wrong; `/health` stays open
-- [ ] ruff and pytest configured
+- [x] `uv` project, FastAPI app, `pydantic-settings` config (API key, Ollama URL, timeouts)
+- [x] `X-Api-Key` dependency on all `/v1/*` routes → 401 when missing or wrong; `/health` stays open
+- [x] ruff and pytest configured
 **Verify:** `uv run pytest` (health, 401 tests); `uv run ruff check .`
 **Files:** `pyproject.toml`, `app/main.py`, `app/config.py`, `app/security.py`, `tests/test_auth.py`
 
 ### T6: Provider abstraction + Ollama + `/v1/providers`  ·  S  ·  Deps: T5
 - [ ] `LLMProvider` protocol, `OllamaProvider` (list_models via `/api/tags`, generate_json with `format` schema, generate_text), and a registry keyed by provider name
-- [ ] `GET /v1/providers` lists installed Ollama models; shows `available: false` when Ollama is down (no 500)
+- [x] `GET /v1/providers` lists installed Ollama models; shows `available: false` when Ollama is down (no 500)
 **Verify:** `uv run pytest` (respx-mocked Ollama: up/down); live curl shows `qwen2.5:7b`
 **Files:** `providers/base.py`, `providers/ollama.py`, `providers/registry.py`, `routers/providers.py`, `tests/test_providers.py`
 
@@ -61,8 +61,8 @@ The first module, which sets the template every other module copies.
 **Files:** `routers/notes.py`, `prompts/soap_v1.py`, `schemas.py`, `tests/test_soap.py`, `docs/spikes/soap-qwen.md`
 
 ### T8: Frontend skeleton  ·  M  ·  Deps: T1
-- [ ] Vite React 19 TS (strict), Tailwind + shadcn/ui, React Router, TanStack Query, typed `api` client handling 401 and ProblemDetails
-- [ ] react-i18next with `en`/`ar`; `dir="rtl"` and `lang` set on `<html>` for Arabic; logical CSS properties only
+- [x] Vite React 19 TS (strict), Tailwind + shadcn/ui, React Router, TanStack Query, typed `api` client handling 401 and ProblemDetails
+- [x] react-i18next with `en`/`ar`; `dir="rtl"` and `lang` set on `<html>` for Arabic; logical CSS properties only
 - [ ] A Vitest test fails if any key in `en.json` is missing from `ar.json` or the other way round; Vite proxy `/api` → :5080
 **Verify:** `npm run test && npm run lint && npm run build`
 **Files:** `vite.config.ts`, `src/lib/api.ts`, `src/lib/i18n.ts`, `src/locales/{en,ar}.json`, `src/locales/keys.test.ts`
@@ -89,12 +89,12 @@ The first module, which sets the template every other module copies.
 - [ ] `CreatePatientCommand` (validated) and `GetPatientQuery`; `POST /api/patients`, `GET /api/patients/{id}` (Doctor only)
 - [ ] `Patients.Contracts.IPatientsModule.GetClinicalContextAsync(id)` returns **only** ageYears, sex, allergies, chronicConditions
 **Verify:** `dotnet test` (create, validation 400, 404, 403 for Admin, contract returns no identifiers; architecture tests green)
-**Files:** `Patient.cs`, `CreatePatient.cs`, `GetPatient.cs`, `PatientsEndpoints.cs`, `IPatientsModule.cs`
+**Files:** `Patient.cs`, `CreatePatient.cs`, `GetPatient.cs`, `PatientsController.cs`, `IPatientsModule.cs`
 
 ### T11: Patients search/list/update API  ·  S  ·  Deps: T10
 - [ ] `GET /api/patients?search=&page=` (name or MRN, paged projection); `PUT /api/patients/{id}`
 **Verify:** `dotnet test` (search by name or MRN, paging, update + validation)
-**Files:** `SearchPatients.cs`, `UpdatePatient.cs`, `PatientsEndpoints.cs`
+**Files:** `SearchPatients.cs`, `UpdatePatient.cs`, `PatientsController.cs`
 
 ### T12: Patients UI  ·  M  ·  Deps: T9, T11
 - [ ] Patient list with search and paging; create/edit form with validation; detail page (demographics, allergies, conditions)
@@ -106,7 +106,7 @@ The first module, which sets the template every other module copies.
 - [ ] Module scaffold, schema `clinical`; Appointment entity with status transitions (Scheduled → Completed or Cancelled only)
 - [ ] `POST /api/appointments` (checks the patient exists via `IPatientsModule`), `GET ?date=&doctorId=`, `PATCH /{id}/status`
 **Verify:** `dotnet test` (book, invalid patient 400, invalid transition 409, list by day)
-**Files:** `Appointment.cs`, `BookAppointment.cs`, `ListAppointments.cs`, `ChangeAppointmentStatus.cs`, `ClinicalEndpoints.cs`
+**Files:** `Appointment.cs`, `BookAppointment.cs`, `ListAppointments.cs`, `ChangeAppointmentStatus.cs`, `ClinicalController.cs`
 
 ### T14: Appointments UI  ·  S  ·  Deps: T12, T13
 - [ ] Doctor's day view (date picker, list); booking form with patient search; complete/cancel actions
@@ -120,7 +120,7 @@ The first module, which sets the template every other module copies.
 - [ ] VisitNote entity with a `Sign()` rule; commands: create draft (optionally from an appointment), update (409 if signed), sign; query: list per patient
 - [ ] `Clinical.Contracts.IClinicalModule.GetRecentSignedVisitsAsync(patientId, 20)` for the copilot
 **Verify:** `dotnet test` (draft → update → sign; update after sign 409; double sign 409; list order). Covers success criterion 3.
-**Files:** `VisitNote.cs`, `VisitCommands.cs`, `GetPatientVisits.cs`, `VisitEndpoints.cs`, `IClinicalModule.cs`
+**Files:** `VisitNote.cs`, `VisitCommands.cs`, `GetPatientVisits.cs`, `VisitsController.cs`, `IClinicalModule.cs`
 
 ### T16: Visit note UI  ·  M  ·  Deps: T14, T15
 - [ ] Editor: a raw notes textarea and four S/O/A/P fields; save draft; sign with confirmation; signed notes render read-only
@@ -151,7 +151,7 @@ The first module, which sets the template every other module copies.
 - [ ] `IAiClient` port and typed `HttpClient` adapter (X-Api-Key, 90s timeout; maps 503/502/timeout to `ai_unavailable`)
 - [ ] `GET /api/admin/ai/providers`, `GET|PUT /api/admin/ai/settings` (PUT rejects models not in the provider list → 400; Admin only)
 **Verify:** `dotnet test` (fake AI client: settings update, invalid model 400, Doctor 403)
-**Files:** `AiSettings.cs`, `AiAuditLog.cs`, `AiServiceClient.cs`, `AiSettingsHandlers.cs`, `CopilotAdminEndpoints.cs`
+**Files:** `AiSettings.cs`, `AiAuditLog.cs`, `AiServiceClient.cs`, `AiSettingsHandlers.cs`, `CopilotAdminController.cs`
 
 ### T20: Admin AI settings UI  ·  S  ·  Deps: T19, T9
 - [ ] Settings page: provider and model dropdowns filled from providers, current selection, save, unavailable state
@@ -163,7 +163,7 @@ The first module, which sets the template every other module copies.
 - [ ] Writes one audit row per call (success or failure); `503 ai_unavailable` on failure
 - [ ] Privacy test: the fake AI client records requests; asserts no name, MRN, phone, or DOB
 **Verify:** `dotnet test`. Covers success criteria 2 (API), 4 (audit records the new model after a switch), 6 (503), 7, and 8.
-**Files:** `GenerateSoapDraft.cs`, `CopilotEndpoints.cs`, `AuditWriter.cs`, `GenerateSoapDraftTests.cs`
+**Files:** `GenerateSoapDraft.cs`, `CopilotController.cs`, `AuditWriter.cs`, `GenerateSoapDraftTests.cs`
 
 ### T22: SOAP draft in the editor UI  ·  S  ·  Deps: T21, T16
 - [ ] A "Draft with AI" button fills S/O/A/P with an "AI draft" badge; it doesn't save until the doctor saves; loading state; "AI unavailable" message on 503
@@ -174,13 +174,13 @@ The first module, which sets the template every other module copies.
 - [ ] `POST /api/patients/{id}/ai/summary`: no signed visits → "No prior visits" with **no AI call**; otherwise the AI call, audited
 - [ ] Summary card on the patient detail page with a regenerate action and an unavailable state
 **Verify:** `dotnet test` (no-visits short-circuit, audit, privacy); `npm run test`. Covers success criterion 1.
-**Files:** `GeneratePatientSummary.cs`, `CopilotEndpoints.cs`, `features/copilot/SummaryCard.tsx`, locale files
+**Files:** `GeneratePatientSummary.cs`, `CopilotController.cs`, `features/copilot/SummaryCard.tsx`, locale files
 
 ### T24: Admin user management  ·  M  ·  Deps: T4, T9
 - [ ] `GET|POST /api/admin/users`, `PATCH /{id}` (role, active); deactivated users can't log in
 - [ ] Users page: list, create doctor, deactivate
 **Verify:** `dotnet test` (create, deactivate blocks login, Doctor 403 → success criterion 5); `npm run test`
-**Files:** `UserAdminHandlers.cs`, `UserAdminEndpoints.cs`, `features/admin/UsersPage.tsx`, locale files
+**Files:** `UserAdminHandlers.cs`, `UserAdminController.cs`, `features/admin/UsersPage.tsx`, locale files
 
 ## ✅ Checkpoint 3: Copilot
 - [ ] Success criteria 1, 2, 4, 5, 6, 7, and 8 have passing automated tests

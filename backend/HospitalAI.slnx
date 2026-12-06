@@ -7,8 +7,18 @@
     <Project Path="src/Shared/HospitalAI.Shared.Infrastructure/HospitalAI.Shared.Infrastructure.csproj" />
     <Project Path="src/Shared/HospitalAI.Shared.Kernel/HospitalAI.Shared.Kernel.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Application/HospitalAI.Modules.Identity.Application.csproj" />
+    <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Contracts/HospitalAI.Modules.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Domain/HospitalAI.Modules.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Infrastructure/HospitalAI.Modules.Identity.Infrastructure.csproj" />
+    <Project Path="src/Modules/Identity/HospitalAI.Modules.Identity.Presentation/HospitalAI.Modules.Identity.Presentation.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HospitalAI.ArchitectureTests/HospitalAI.ArchitectureTests.csproj" />
     <Project Path="tests/HospitalAI.Host.Tests/HospitalAI.Host.Tests.csproj" />
+    <Project Path="tests/HospitalAI.Modules.Identity.Tests/HospitalAI.Modules.Identity.Tests.csproj" />
     <Project Path="tests/HospitalAI.Shared.Tests/HospitalAI.Shared.Tests.csproj" />
   </Folder>
 </Solution>
