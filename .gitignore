@@ -42,3 +42,10 @@ blob-report/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Python / ai-service
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/

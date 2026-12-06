@@ -1,0 +1,25 @@
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    api_key: str
+    ollama_url: str = "http://localhost:11434"
+    ollama_timeout_seconds: float = Field(default=80, gt=0)
+    request_timeout_seconds: float = Field(default=85, gt=0)
+
+    @field_validator("api_key")
+    @classmethod
+    def api_key_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("api_key must not be empty")
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
