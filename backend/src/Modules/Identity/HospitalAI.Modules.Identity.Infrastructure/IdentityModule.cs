@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using System.Net.Sockets;
 
 namespace HospitalAI.Modules.Identity.Infrastructure;
 
@@ -38,20 +39,22 @@ public sealed class IdentityModule : IModule
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
+        if (!environment.IsDevelopment())
+        {
+            return;
+        }
+
         try
         {
             await db.Database.MigrateAsync(cancellationToken);
         }
-        catch (NpgsqlException exception)
+        catch (NpgsqlException exception) when (exception.InnerException is SocketException or IOException or TimeoutException)
         {
             throw new InvalidOperationException(
                 "Cannot reach the PostgreSQL database to apply the identity migration. Check ConnectionStrings:Default and that the database is running.",
                 exception);
         }
 
-        if (environment.IsDevelopment())
-        {
-            await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync(cancellationToken);
-        }
+        await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync(cancellationToken);
     }
 }

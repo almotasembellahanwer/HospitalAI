@@ -103,7 +103,18 @@ public class IdentityStartupTests(PostgresFixture postgres) : IClassFixture<Post
 
         factory.CreateClient();
 
-        Assert.Equal(0L, await ScalarAsync(connectionString, "SELECT count(*) FROM identity.\"Users\""));
+        Assert.Equal(0L, await ScalarAsync(connectionString, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'identity'"));
+    }
+
+    [Fact]
+    public async Task Production_start_does_not_migrate()
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+        await using var factory = new IdentityHostFactory(connectionString, environment: "Production", adminPassword: null, doctorPassword: null);
+
+        factory.CreateClient();
+
+        Assert.Equal(0L, await ScalarAsync(connectionString, "SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'identity'"));
     }
 
     [Fact]

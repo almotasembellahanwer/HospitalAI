@@ -30,6 +30,13 @@ describe('api client', () => {
     expect(init.body).toBe('{"a":1}')
   })
 
+  it('wraps a 2xx with a non-JSON body into an ApiError', async () => {
+    mockFetch(new Response('<html>', { status: 200 }))
+    const error = await api.get('/x').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 200 })
+  })
+
   it('handles 204 without parsing a body', async () => {
     mockFetch(new Response(null, { status: 204 }))
     await expect(api.delete('/x')).resolves.toBeUndefined()
