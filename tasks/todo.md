@@ -26,10 +26,10 @@ The solution, shared settings, CQRS plumbing, and a runnable host with no module
 
 ### T3: Identity module scaffold  ·  M  ·  Deps: T2
 The first module, which sets the template every other module copies.
-- [ ] Add `Entity` (Kernel) and `IModule` (Shared.Infrastructure), carried over from T2
-- [ ] Five projects (Domain, Application, Infrastructure, Presentation, Contracts) wired into the Host via `IModule`
-- [ ] `IdentityDbContext` on schema `identity` with User (FullName, Role, PreferredLanguage, IsActive) and an initial migration
-- [ ] Development seed: `admin@hospital.local` (Admin) and `doctor@hospital.local` (Doctor), with passwords from user-secrets
+- [x] Add `Entity` (Kernel) and `IModule` (Shared.Infrastructure), carried over from T2
+- [x] Five projects (Domain, Application, Infrastructure, Presentation, Contracts) wired into the Host via `IModule`
+- [x] `IdentityDbContext` on schema `identity` with User (FullName, Role, PreferredLanguage, IsActive) and an initial migration
+- [x] Development seed: `admin@hospital.local` (Admin) and `doctor@hospital.local` (Doctor), with passwords from user-secrets
 **Verify:** `dotnet run` applies the migration; `psql` shows the `identity` schema with 2 users
 **Files:** `User.cs`, `IdentityDbContext.cs`, `IdentityModule.cs`, `IdentitySeeder.cs`, migration
 
@@ -41,15 +41,15 @@ The first module, which sets the template every other module copies.
 **Files:** `AuthController.cs`, `LoginCommand.cs`, `SetLanguageCommand.cs`, `GetCurrentUserQuery.cs`, `ArchitectureTests.cs`
 
 ### T5: AI service skeleton  ·  S  ·  Deps: none (parallel)
-- [ ] `uv` project, FastAPI app, `pydantic-settings` config (API key, Ollama URL, timeouts)
-- [ ] `X-Api-Key` dependency on all `/v1/*` routes → 401 when missing or wrong; `/health` stays open
-- [ ] ruff and pytest configured
+- [x] `uv` project, FastAPI app, `pydantic-settings` config (API key, Ollama URL, timeouts)
+- [x] `X-Api-Key` dependency on all `/v1/*` routes → 401 when missing or wrong; `/health` stays open
+- [x] ruff and pytest configured
 **Verify:** `uv run pytest` (health, 401 tests); `uv run ruff check .`
 **Files:** `pyproject.toml`, `app/main.py`, `app/config.py`, `app/security.py`, `tests/test_auth.py`
 
 ### T6: Provider abstraction + Ollama + `/v1/providers`  ·  S  ·  Deps: T5
 - [ ] `LLMProvider` protocol, `OllamaProvider` (list_models via `/api/tags`, generate_json with `format` schema, generate_text), and a registry keyed by provider name
-- [ ] `GET /v1/providers` lists installed Ollama models; shows `available: false` when Ollama is down (no 500)
+- [x] `GET /v1/providers` lists installed Ollama models; shows `available: false` when Ollama is down (no 500)
 **Verify:** `uv run pytest` (respx-mocked Ollama: up/down); live curl shows `qwen2.5:7b`
 **Files:** `providers/base.py`, `providers/ollama.py`, `providers/registry.py`, `routers/providers.py`, `tests/test_providers.py`
 
@@ -61,8 +61,8 @@ The first module, which sets the template every other module copies.
 **Files:** `routers/notes.py`, `prompts/soap_v1.py`, `schemas.py`, `tests/test_soap.py`, `docs/spikes/soap-qwen.md`
 
 ### T8: Frontend skeleton  ·  M  ·  Deps: T1
-- [ ] Vite React 19 TS (strict), Tailwind + shadcn/ui, React Router, TanStack Query, typed `api` client handling 401 and ProblemDetails
-- [ ] react-i18next with `en`/`ar`; `dir="rtl"` and `lang` set on `<html>` for Arabic; logical CSS properties only
+- [x] Vite React 19 TS (strict), Tailwind + shadcn/ui, React Router, TanStack Query, typed `api` client handling 401 and ProblemDetails
+- [x] react-i18next with `en`/`ar`; `dir="rtl"` and `lang` set on `<html>` for Arabic; logical CSS properties only
 - [ ] A Vitest test fails if any key in `en.json` is missing from `ar.json` or the other way round; Vite proxy `/api` → :5080
 **Verify:** `npm run test && npm run lint && npm run build`
 **Files:** `vite.config.ts`, `src/lib/api.ts`, `src/lib/i18n.ts`, `src/locales/{en,ar}.json`, `src/locales/keys.test.ts`
