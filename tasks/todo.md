@@ -148,7 +148,7 @@ The first module, which sets the template every other module copies.
 
 ### T19: Copilot module: settings + AI client  ·  M  ·  Deps: T15, T6
 - [ ] Module scaffold, schema `copilot`; AiSettings (seeded `ollama`/`qwen2.5:7b`), AiAuditLog
-- [ ] `IAiClient` port and typed `HttpClient` adapter (X-Api-Key, 90s timeout; maps 503/502/timeout to `ai_unavailable`)
+- [ ] `IAiClient` port and typed `HttpClient` adapter (X-Api-Key, 170s timeout; maps 503/502/timeout to `ai_unavailable`)
 - [ ] `GET /api/admin/ai/providers`, `GET|PUT /api/admin/ai/settings` (PUT rejects models not in the provider list → 400; Admin only)
 **Verify:** `dotnet test` (fake AI client: settings update, invalid model 400, Doctor 403)
 **Files:** `AiSettings.cs`, `AiAuditLog.cs`, `AiServiceClient.cs`, `AiSettingsHandlers.cs`, `CopilotAdminController.cs`

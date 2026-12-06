@@ -38,8 +38,8 @@ def test_empty_api_key_refuses_to_start(value):
 def test_defaults_when_unset():
     settings = build(api_key="k")
     assert settings.ollama_url == "http://localhost:11434"
-    assert settings.ollama_timeout_seconds == 80
-    assert settings.request_timeout_seconds == 85
+    assert settings.ollama_timeout_seconds == 150
+    assert settings.request_timeout_seconds == 160
 
 
 @pytest.mark.parametrize("value", [0, -1, "abc"])

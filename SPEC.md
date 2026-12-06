@@ -113,7 +113,7 @@ POST /v1/notes/soap-draft
 
 - .NET sends **no direct identifiers** (no name, MRN, phone, or exact date of birth). It sends age and clinical fields only.
 - SOAP output uses Ollama's JSON-schema `format` and is validated with Pydantic. On invalid output it retries once, then returns `502 {code: "invalid_model_output"}`.
-- An unknown provider or model returns `400`. If Ollama is unreachable, it returns `503`. The .NET-side timeout is 90s.
+- An unknown provider or model returns `400`. If Ollama is unreachable, it returns `503`. The .NET-side timeout is 170s, above the AI service's 160s request timeout and 150s Ollama timeout (the spike measured up to 105s).
 
 ## Commands
 

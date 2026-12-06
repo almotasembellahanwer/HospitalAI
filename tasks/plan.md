@@ -88,7 +88,7 @@ Build the V1 demo flow end to end: a doctor logs in, opens a patient, gets an AI
 | Risk | Impact | Mitigation |
 |---|---|---|
 | qwen2.5:7b returns invalid or poor SOAP JSON, especially in Arabic | High | Spike in T7. Use Ollama JSON-schema `format`, Pydantic validation, and one retry. Fallback: prompt the model in English and translate, or try another model (ask first). |
-| Local LLM latency (CPU-only or low VRAM) makes the demo feel broken | Med | Measure in T7. Use a 90s timeout and a clear loading state. Streaming is deferred but noted. |
+| Local LLM latency (CPU-only or low VRAM) makes the demo feel broken | Med | Measure in T7. Use a 170s timeout and a clear loading state. Streaming is deferred but noted. |
 | 22-project solution scaffolding eats time and drifts in conventions | Med | Directory.Build.props and central packages in T2. Copy the first module's (Identity) structure exactly for the rest. |
 | Module boundaries erode under pressure | Med | Architecture tests from T4 onward, running on every `dotnet test`. |
 | RTL layout bugs pile up | Low | Logical CSS properties only, plus a missing-key test from T8. Check each UI task in Arabic. |
