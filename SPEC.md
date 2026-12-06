@@ -314,3 +314,13 @@ class LLMProvider(Protocol):
 - Doctors book their own appointments in V1. There is no receptionist role.
 - The .NET side is a modular monolith, with Clean Architecture per module (ADR-0001).
 - CQRS is done in code: separate command and query handlers over one database per module (ADR-0002).
+- Patients are visible to every Doctor; Admin gets 403 on all patient routes. No patient-to-doctor assignment, no delete or deactivate, no duplicate detection beyond the MRN.
+- Appointments: any Doctor can list any doctor's day (read-only). A Doctor books only for themselves. Only the owning doctor changes an appointment's status or edits and signs its visit notes; anyone else gets 403.
+- MRN: sequential from a Postgres sequence, formatted `MRN-000001`, unique index.
+- Patient validation: FirstName and LastName required (1 to 100 characters); DateOfBirth required, not in the future, at most 120 years ago; Sex is `Male` or `Female`; Phone optional (7 to 20 characters of digits, `+`, spaces and dashes); Allergies and ChronicConditions are lists of up to 20 strings of up to 100 characters each, and an empty list means none recorded.
+- Patient search: case-insensitive contains on first name, last name, full name and MRN; no Arabic normalization; page size 20, ordered by last name then first name; the response carries the total count; `page` below 1 returns 400.
+- Time: `ScheduledAt` is stored as UTC; the browser converts to local time; `GET /api/appointments?date=` takes a local calendar date plus the browser's UTC offset.
+- Booking: no duration and no overlap check; a date before today returns 400; `Reason` is optional, up to 500 characters.
+- Appointment status: `Completed` and `Cancelled` are final; any further transition, including repeating the same status, returns 409. Completing does not require a visit note, and signing does not complete the appointment.
+- Visit notes: at most one per appointment (a second returns 409); notes can also exist without an appointment. Signing requires all four SOAP fields non-empty, sets `SignedAt`, and is final (no unsign or addendum in V1). Drafts use an optimistic concurrency token (`xmin`); a stale save returns 409.
+- No access auditing of patient records in V1; only the AI audit log exists.
