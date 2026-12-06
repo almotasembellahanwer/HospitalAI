@@ -8,6 +8,7 @@ public enum ErrorType
     Conflict,
     Forbidden,
     Unavailable,
+    Unauthorized,
 }
 
 /// <summary>An expected failure. Unexpected failures are exceptions.</summary>
@@ -20,6 +21,7 @@ public sealed record Error(
     public static Error Failure(string code, string message) => new(code, message, ErrorType.Failure);
     public static Error NotFound(string code, string message) => new(code, message, ErrorType.NotFound);
     public static Error Conflict(string code, string message) => new(code, message, ErrorType.Conflict);
+    public static Error Unauthorized(string code, string message) => new(code, message, ErrorType.Unauthorized);
     public static Error Forbidden(string code, string message) => new(code, message, ErrorType.Forbidden);
     public static Error Unavailable(string code, string message) => new(code, message, ErrorType.Unavailable);
 

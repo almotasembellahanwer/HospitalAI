@@ -18,6 +18,8 @@ public sealed class User : Entity
     public Language PreferredLanguage { get; private set; }
     public bool IsActive { get; private set; } = true;
 
+    public void ChangeLanguage(Language language) => PreferredLanguage = language;
+
     public static Result<User> Create(
         string? email,
         string? fullName,

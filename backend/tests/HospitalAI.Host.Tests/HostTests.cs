@@ -36,13 +36,13 @@ public sealed class HostTests(PostgresFixture postgres) : IClassFixture<Postgres
     }
 
     [Fact]
-    public async Task Unknown_route_returns_problem_details()
+    public async Task Unknown_route_without_a_cookie_returns_401_problem_details()
     {
         using var client = _factory.CreateClient();
 
         var response = await client.GetAsync(new Uri("/api/does-not-exist", UriKind.Relative), Ct);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
