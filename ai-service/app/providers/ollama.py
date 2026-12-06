@@ -24,7 +24,27 @@ class OllamaProvider:
     async def generate_json(
         self, model: str, system: str, prompt: str, schema: dict[str, Any]
     ) -> str:
-        raise NotImplementedError
+        return await self._generate(model, system, prompt, schema)
 
     async def generate_text(self, model: str, system: str, prompt: str) -> str:
-        raise NotImplementedError
+        return await self._generate(model, system, prompt, None)
+
+    async def _generate(
+        self, model: str, system: str, prompt: str, schema: dict[str, Any] | None
+    ) -> str:
+        payload: dict[str, Any] = {
+            "model": model,
+            "system": system,
+            "prompt": prompt,
+            "stream": False,
+            "options": {"temperature": 0},
+        }
+        if schema is not None:
+            payload["format"] = schema
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                response = await client.post(f"{self.base_url}/api/generate", json=payload)
+            response.raise_for_status()
+            return response.json()["response"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+            raise ProviderUnavailableError(str(error) or type(error).__name__) from error
