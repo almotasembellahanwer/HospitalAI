@@ -140,3 +140,16 @@ def test_registry_resolves_ollama(settings: Settings):
 def test_registry_unknown_or_empty_name_raises(settings: Settings, name: str):
     with pytest.raises(UnknownProviderError):
         build_registry(settings).get(name)
+
+
+@respx.mock
+def test_generate_text_posts_without_format():
+    route = respx.post("http://localhost:11434/api/generate").respond(json={"response": "hello"})
+    provider = OllamaProvider("http://localhost:11434", 5)
+    import asyncio
+
+    assert asyncio.run(provider.generate_text("m", "sys", "p")) == "hello"
+    import json
+
+    sent = json.loads(route.calls[0].request.content)
+    assert "format" not in sent and sent["stream"] is False
