@@ -49,13 +49,13 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 2. **Modules talk only through `*.Contracts`.** These are public interfaces and DTOs (e.g. `IPatientsModule.GetClinicalContextAsync`). No module may reference another module's Domain, Application, Infrastructure, or DbContext.
 3. **No cross-schema foreign keys or joins.** Other modules' data is referenced by ID only.
 4. **CQRS in code.** Commands go through domain entities and EF Core change tracking and return IDs or nothing. Queries are separate handlers that read lean projections with `AsNoTracking()` straight into response DTOs. There is one database per module, with no separate read store.
-5. **The CQRS plumbing is hand-rolled.** `ICommandHandler<TCommand>`, `ICommandHandler<TCommand,TResult>`, and `IQueryHandler<TQuery,TResult>` live in the Shared Kernel, with a validation decorator (FluentValidation). Handlers are injected straight into endpoints. There is no mediator library (MediatR is now commercially licensed, and a dispatcher isn't needed).
+5. **The CQRS plumbing is hand-rolled.** `ICommandHandler<TCommand>`, `ICommandHandler<TCommand,TResult>`, and `IQueryHandler<TQuery,TResult>` live in the Shared Kernel, with a validation decorator (FluentValidation). Handlers are injected straight into controller actions. There is no mediator library (MediatR is now commercially licensed, and a dispatcher isn't needed).
 
 ## Tech Stack
 
 | Layer | Choice |
 |---|---|
-| Backend | .NET 10 (LTS) modular monolith, ASP.NET Core Minimal APIs, EF Core 10 + Npgsql (DbContext per module), ASP.NET Core Identity (cookie auth), FluentValidation, Scrutor (handler registration and decorators) |
+| Backend | .NET 10 (LTS) modular monolith, ASP.NET Core controllers (`[ApiController]`), EF Core 10 + Npgsql (DbContext per module), ASP.NET Core Identity (cookie auth), FluentValidation, Scrutor (handler registration and decorators) |
 | AI service | Python 3.13, FastAPI, Pydantic v2, httpx, managed with `uv` |
 | LLM | Ollama local. Default model `qwen2.5:7b`. Claude provider deferred. |
 | Frontend | React 19 + TypeScript, Vite, React Router, TanStack Query, Tailwind CSS (logical properties for RTL) + shadcn/ui, react-i18next (English + Arabic, RTL) |
@@ -166,7 +166,7 @@ HospitalAI/
 │   │           ├── HospitalAI.Modules.<Module>.Domain/          → entities, value objects, domain rules
 │   │           ├── HospitalAI.Modules.<Module>.Application/     → Commands/, Queries/, validators, ports
 │   │           ├── HospitalAI.Modules.<Module>.Infrastructure/  → DbContext, configs, migrations, adapters
-│   │           ├── HospitalAI.Modules.<Module>.Presentation/    → Minimal API endpoint groups
+│   │           ├── HospitalAI.Modules.<Module>.Presentation/    → API controllers
 │   │           └── HospitalAI.Modules.<Module>.Contracts/       → public interface + DTOs for other modules
 │   └── tests/
 │       ├── HospitalAI.ArchitectureTests/      → layer and module-boundary rules
@@ -236,9 +236,15 @@ internal sealed class GetPatientVisitsHandler(ClinicalDbContext db)
             .ToListAsync(ct);
 }
 
-// Presentation — thin endpoint, maps Result → HTTP
-visits.MapPost("/{id:guid}/sign", async (Guid id, ICommandHandler<SignVisitCommand> handler, CancellationToken ct) =>
-    (await handler.Handle(new SignVisitCommand(id), ct)).ToHttpResult());
+// Presentation — thin controller action, maps Result → HTTP
+[ApiController]
+[Route("api/visits")]
+public sealed class VisitsController : ControllerBase
+{
+    [HttpPost("{id:guid}/sign")]
+    public async Task<IResult> Sign(Guid id, [FromServices] ICommandHandler<SignVisitCommand> handler, CancellationToken ct) =>
+        (await handler.Handle(new SignVisitCommand(id), ct)).ToHttpResult();
+}
 ```
 
 **Python:** type hints everywhere, Pydantic models at every boundary, providers implement one protocol, ruff for lint and format.
@@ -261,7 +267,7 @@ class LLMProvider(Protocol):
 |---|---|---|---|
 | Architecture | NetArchTest: layer direction inside each module; modules reference only other modules' `Contracts`; Domain has no EF Core or ASP.NET references; command handlers don't use `AsNoTracking`, query handlers don't call `SaveChanges` | — | — |
 | Unit | Domain rules (signing, status transitions) | Prompt building, schema validation, retry-on-invalid | Components with logic (SOAP editor, model picker) |
-| Integration | Endpoints via WebApplicationFactory + Testcontainers Postgres, with a **fake AI client** | Routers via FastAPI TestClient, Ollama mocked with respx | — |
+| Integration | Controllers via WebApplicationFactory + Testcontainers Postgres, with a **fake AI client** | Routers via FastAPI TestClient, Ollama mocked with respx | — |
 | E2E | — | — | 1 Playwright test: the full demo flow (success criteria 1–4) |
 
 - AI tests never depend on real model output. The real model is checked by one manual smoke test per prompt change.
