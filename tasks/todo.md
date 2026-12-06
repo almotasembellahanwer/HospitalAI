@@ -85,9 +85,9 @@ The first module, which sets the template every other module copies.
 ## Phase 2: Clinical core
 
 ### T10: Patients module: create + get  ·  M  ·  Deps: T4
-- [ ] Module scaffold (copy of the Identity structure), schema `patients`, Patient entity with generated unique MRN
-- [ ] `CreatePatientCommand` (validated) and `GetPatientQuery`; `POST /api/patients`, `GET /api/patients/{id}` (Doctor only)
-- [ ] `Patients.Contracts.IPatientsModule.GetClinicalContextAsync(id)` returns **only** ageYears, sex, allergies, chronicConditions
+- [x] Module scaffold (copy of the Identity structure), schema `patients`, Patient entity with generated unique MRN
+- [x] `CreatePatientCommand` (validated) and `GetPatientQuery`; `POST /api/patients`, `GET /api/patients/{id}` (Doctor only)
+- [x] `Patients.Contracts.IPatientsModule.GetClinicalContextAsync(id)` returns **only** ageYears, sex, allergies, chronicConditions
 **Verify:** `dotnet test` (create, validation 400, 404, 403 for Admin, contract returns no identifiers; architecture tests green)
 **Files:** `Patient.cs`, `CreatePatient.cs`, `GetPatient.cs`, `PatientsController.cs`, `IPatientsModule.cs`
 
