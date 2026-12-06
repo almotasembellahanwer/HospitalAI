@@ -1,0 +1,5 @@
+{
+  "app": { "title": "HospitalAI" },
+  "home": { "welcome": "Welcome" },
+  "language": { "en": "English", "ar": "Arabic" }
+}
