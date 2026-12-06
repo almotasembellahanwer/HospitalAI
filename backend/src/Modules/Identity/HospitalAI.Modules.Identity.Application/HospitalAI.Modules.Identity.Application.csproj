@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\HospitalAI.Modules.Identity.Domain\HospitalAI.Modules.Identity.Domain.csproj" />
+    <ProjectReference Include="..\HospitalAI.Modules.Identity.Contracts\HospitalAI.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+</Project>
