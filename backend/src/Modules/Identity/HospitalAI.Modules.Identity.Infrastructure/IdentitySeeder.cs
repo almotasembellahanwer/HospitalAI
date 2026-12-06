@@ -14,7 +14,6 @@ internal sealed class IdentitySeeder(IdentityDbContext db, IPasswordHasher hashe
     {
         await SeedUserAsync(AdminEmail, "Admin User", Role.Admin, "Seed:AdminPassword", cancellationToken);
         await SeedUserAsync(DoctorEmail, "Doctor User", Role.Doctor, "Seed:DoctorPassword", cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task SeedUserAsync(string email, string fullName, Role role, string passwordKey, CancellationToken cancellationToken)
@@ -32,6 +31,20 @@ internal sealed class IdentitySeeder(IdentityDbContext db, IPasswordHasher hashe
         }
 
         var user = User.Create(email, fullName, role, Language.En, hasher.Hash(password));
+        if (!user.IsSuccess)
+        {
+            throw new InvalidOperationException($"Cannot seed {email}: {user.Error!.Message}");
+        }
+
         db.Users.Add(user.Value);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+        }
     }
 }

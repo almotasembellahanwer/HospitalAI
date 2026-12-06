@@ -24,7 +24,7 @@ function classTokens(content: string) {
 describe('logical CSS properties', () => {
   it('uses no physical direction utilities in src', () => {
     const offenders = sourceFiles(srcDir)
-      .filter((file) => !file.endsWith('.test.ts'))
+      .filter((file) => !file.endsWith('.test.ts') && !file.endsWith('.test.tsx'))
       .flatMap((file) =>
         classTokens(readFileSync(file, 'utf8'))
           .filter((token) => physical.test(token.replace(/^[\w-]+:/g, '')))
