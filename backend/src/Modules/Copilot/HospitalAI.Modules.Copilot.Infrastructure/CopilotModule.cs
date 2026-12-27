@@ -40,6 +40,8 @@ public sealed class CopilotModule : IModule
         services.AddScoped<IAiSettingsReadModel, AiSettingsReadModel>();
         services.AddScoped<IAiAuditWriter, AiAuditWriter>();
         services.AddScoped<AiCallRunner>();
+        services.AddScoped<PatientSummaries>();
+        services.AddSingleton<IAiSummaryCache, RedisAiSummaryCache>();
         services.AddScoped<AiJobProcessor>();
         var jobs = AiJobOptions.From(configuration);
         services.AddSingleton(jobs);

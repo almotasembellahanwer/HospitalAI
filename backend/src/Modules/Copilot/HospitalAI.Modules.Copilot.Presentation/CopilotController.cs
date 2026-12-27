@@ -32,10 +32,11 @@ public sealed class CopilotController : ControllerBase
     [HttpPost("patients/{id:guid}/ai/summary")]
     public async Task<IResult> Summarize(
         Guid id,
+        [FromQuery] bool refresh,
         [FromHeader(Name = IdempotencyHeader)] string? idempotencyKey,
         [FromServices] ICommandHandler<EnqueuePatientSummaryCommand, Guid> enqueue,
         CancellationToken cancellationToken) =>
-        Accepted(await enqueue.Handle(new EnqueuePatientSummaryCommand(id, User.UserId(), idempotencyKey), cancellationToken));
+        Accepted(await enqueue.Handle(new EnqueuePatientSummaryCommand(id, User.UserId(), refresh, idempotencyKey), cancellationToken));
 
     [HttpGet("ai/jobs/{id:guid}")]
     public async Task<IResult> Job(

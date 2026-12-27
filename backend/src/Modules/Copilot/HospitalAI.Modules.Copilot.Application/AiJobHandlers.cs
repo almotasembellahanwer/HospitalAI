@@ -2,7 +2,6 @@ using System.Text.Json;
 using FluentValidation;
 using HospitalAI.Modules.Clinical.Contracts;
 using HospitalAI.Modules.Copilot.Domain;
-using HospitalAI.Modules.Patients.Contracts;
 using HospitalAI.Shared.Kernel;
 
 namespace HospitalAI.Modules.Copilot.Application;
@@ -32,23 +31,28 @@ internal sealed class EnqueueSoapDraftCommandHandler(IClinicalModule clinical, I
     }
 }
 
-public sealed record EnqueuePatientSummaryCommand(Guid PatientId, Guid UserId, string? IdempotencyKey) : ICommand<Guid>;
+public sealed record EnqueuePatientSummaryCommand(Guid PatientId, Guid UserId, bool Refresh, string? IdempotencyKey) : ICommand<Guid>;
 
 internal sealed class EnqueuePatientSummaryCommandValidator : AbstractValidator<EnqueuePatientSummaryCommand>
 {
     public EnqueuePatientSummaryCommandValidator() => RuleFor(c => c.IdempotencyKey).MaximumLength(AiJobLimits.IdempotencyKeyMaxLength);
 }
 
-internal sealed class EnqueuePatientSummaryCommandHandler(IPatientsModule patients, IAiJobStore jobs)
+internal sealed class EnqueuePatientSummaryCommandHandler(PatientSummaries summaries, IAiJobStore jobs)
     : ICommandHandler<EnqueuePatientSummaryCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(EnqueuePatientSummaryCommand command, CancellationToken cancellationToken)
     {
-        var patient = await patients.GetClinicalContextAsync(command.PatientId, cancellationToken);
-        return patient.IsSuccess
-            ? await jobs.EnqueueAsync(
-                new AiJobRequest(command.UserId, AiOperation.Summary, command.PatientId), command.IdempotencyKey)
-            : patient.Error!;
+        var source = await summaries.PrepareAsync(command.PatientId, command.UserId, cancellationToken);
+        if (!source.IsSuccess)
+        {
+            return source.Error!;
+        }
+
+        var request = new AiJobRequest(command.UserId, AiOperation.Summary, command.PatientId, command.Refresh);
+        return await summaries.FindReadyAsync(source.Value, command.Refresh) is { } ready
+            ? await jobs.AddCompletedAsync(request, command.IdempotencyKey, AiJobResult.ToJson(ready))
+            : await jobs.EnqueueAsync(request, command.IdempotencyKey);
     }
 }
 

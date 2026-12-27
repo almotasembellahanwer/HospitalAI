@@ -21,7 +21,7 @@
 | Job or result expires | 404, skipped by workers | `RedisAiJobStoreTests` |
 | Redis down | 503 `ai_unavailable` | `RedisAiJobStoreTests` (store level) |
 | Live updates refused | the browser reads the job directly | `visits.test.tsx` |
-| Page reloaded while a summary runs | | not covered: a second job is queued; shared summaries come with P3 |
+| Page reloaded while a summary runs | a second job is queued, and it reuses the first one's summary | `SummaryCacheTests` |
 | Worker killed mid-call | | not covered: that call leaves no audit row |
 
 Live check, 2026-12-27: two API instances, Redis 8, PostgreSQL 17 and Qwen3.5 4B. Three jobs ran one at a time in order. One instance was killed 12 seconds into a job; the other took the job over when the 60-second lease ended and finished it. A summary of a patient with 10 long visits, which used to pass the 150-second limit, completed in 290 seconds.

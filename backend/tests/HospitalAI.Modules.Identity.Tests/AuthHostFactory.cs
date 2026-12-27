@@ -7,13 +7,15 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalAI.Modules.Identity.Tests;
 
-public sealed class AuthHostFactory(string connectionString, MutableTimeProvider time) : WebApplicationFactory<Program>
+public sealed class AuthHostFactory(
+    string connectionString, MutableTimeProvider time, string redis = "127.0.0.1:1,connectTimeout=100") : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("AiJobs:RunWorker", "false");
+        builder.UseSetting("ConnectionStrings:Redis", redis);
         builder.UseSetting("Seed:AdminPassword", AuthTests.AdminPassword);
         builder.UseSetting("Seed:DoctorPassword", AuthTests.DoctorPassword);
         builder.ConfigureTestServices(services =>

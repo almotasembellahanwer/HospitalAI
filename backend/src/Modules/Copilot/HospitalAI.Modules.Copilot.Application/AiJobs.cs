@@ -12,7 +12,7 @@ public enum AiJobStatus
     Failed,
 }
 
-public sealed record AiJobRequest(Guid UserId, AiOperation Operation, Guid TargetId);
+public sealed record AiJobRequest(Guid UserId, AiOperation Operation, Guid TargetId, bool Refresh = false);
 
 public sealed record AiJobLease(Guid JobId, AiJobRequest Request, int Attempt);
 
@@ -22,6 +22,8 @@ public sealed record AiJobState(
 public interface IAiJobStore
 {
     Task<Result<Guid>> EnqueueAsync(AiJobRequest request, string? idempotencyKey);
+
+    Task<Result<Guid>> AddCompletedAsync(AiJobRequest request, string? idempotencyKey, string resultJson);
 
     Task<Result<AiJobState>> GetAsync(Guid jobId);
 
@@ -46,10 +48,15 @@ public sealed class AiJobProcessor(
             AiOperation.SoapDraft => ToJson(await draftSoap.Handle(
                 new GenerateSoapDraftQuery(request.TargetId, request.UserId), cancellationToken)),
             AiOperation.Summary => ToJson(await summarize.Handle(
-                new GeneratePatientSummaryQuery(request.TargetId, request.UserId), cancellationToken)),
+                new GeneratePatientSummaryQuery(request.TargetId, request.UserId, request.Refresh), cancellationToken)),
             _ => throw new InvalidOperationException($"Unknown AI operation {request.Operation}."),
         };
 
     private static Result<string> ToJson<T>(Result<T> result) =>
-        result.IsSuccess ? JsonSerializer.Serialize(result.Value, JsonSerializerOptions.Web) : result.Error!;
+        result.IsSuccess ? AiJobResult.ToJson(result.Value) : result.Error!;
+}
+
+internal static class AiJobResult
+{
+    public static string ToJson<T>(T value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
 }

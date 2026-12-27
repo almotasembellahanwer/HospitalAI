@@ -14,8 +14,8 @@ export type SoapDraft = {
 export const patientSummaryKey = (patientId: string) => ['patient-summary', patientId] as const
 
 export const copilotApi = {
-  summarize: (patientId: string, onProgress?: OnAiJobProgress) =>
-    runAiJob<PatientSummary>(`/patients/${patientId}/ai/summary`, onProgress),
+  summarize: (patientId: string, refresh: boolean, onProgress?: OnAiJobProgress) =>
+    runAiJob<PatientSummary>(`/patients/${patientId}/ai/summary${refresh ? '?refresh=true' : ''}`, onProgress),
   draftSoap: (visitId: string, onProgress?: OnAiJobProgress) =>
     runAiJob<SoapDraft>(`/visits/${visitId}/ai/soap-draft`, onProgress),
 }

@@ -25,21 +25,27 @@ internal sealed class GenerateSoapDraftQueryHandler(IClinicalModule clinical, IA
             return CopilotErrors.NoRawNotes;
         }
 
+        var context = await runner.GetContextAsync(query.UserId, source.Value.PatientId, cancellationToken);
+        if (!context.IsSuccess)
+        {
+            return context.Error!;
+        }
+
+        var (provider, model, language, patient) = context.Value;
         var call = await runner.RunAsync(
             AiOperation.SoapDraft,
             query.UserId,
             source.Value.PatientId,
-            (context, token) => ai.DraftSoapAsync(
-                new AiSoapDraftRequest(
-                    context.Provider, context.Model, context.Language, context.Patient, source.Value.RawNotes),
-                token),
+            context.Value,
+            token => ai.DraftSoapAsync(
+                new AiSoapDraftRequest(provider, model, language, patient, source.Value.RawNotes), token),
             cancellationToken);
         if (!call.IsSuccess)
         {
             return call.Error!;
         }
 
-        var (draft, model) = call.Value;
+        var draft = call.Value;
         return new SoapDraftDto(draft.Subjective, draft.Objective, draft.Assessment, draft.Plan, model);
     }
 }

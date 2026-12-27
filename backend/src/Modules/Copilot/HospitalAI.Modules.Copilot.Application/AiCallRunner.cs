@@ -8,7 +8,7 @@ namespace HospitalAI.Modules.Copilot.Application;
 /// <summary>What every AI call needs besides its own input.</summary>
 public sealed record AiCallContext(string Provider, string Model, string Language, AiPatientContext Patient);
 
-/// <summary>Runs one AI call: gathers its context, times it, and writes exactly one audit row whatever happens.</summary>
+/// <summary>Runs one AI call: times it, and writes exactly one audit row whatever happens.</summary>
 public sealed class AiCallRunner(
     IAiSettingsReadModel settings,
     IIdentityModule identity,
@@ -16,12 +16,7 @@ public sealed class AiCallRunner(
     IAiAuditWriter audit,
     TimeProvider time)
 {
-    public async Task<Result<(T Value, string Model)>> RunAsync<T>(
-        AiOperation operation,
-        Guid userId,
-        Guid patientId,
-        Func<AiCallContext, CancellationToken, Task<Result<T>>> send,
-        CancellationToken cancellationToken)
+    public async Task<Result<AiCallContext>> GetContextAsync(Guid userId, Guid patientId, CancellationToken cancellationToken)
     {
         var patient = await patients.GetClinicalContextAsync(patientId, cancellationToken);
         if (!patient.IsSuccess)
@@ -36,20 +31,29 @@ public sealed class AiCallRunner(
         }
 
         var active = await settings.GetAsync(cancellationToken);
-        var context = new AiCallContext(
+        return new AiCallContext(
             active.Provider,
             active.Model,
             language.Value,
             new AiPatientContext(
                 patient.Value.AgeYears, patient.Value.Sex, patient.Value.Allergies, patient.Value.ChronicConditions));
+    }
 
+    public async Task<Result<T>> RunAsync<T>(
+        AiOperation operation,
+        Guid userId,
+        Guid patientId,
+        AiCallContext context,
+        Func<CancellationToken, Task<Result<T>>> send,
+        CancellationToken cancellationToken)
+    {
         var started = time.GetTimestamp();
         string? errorCode = "unexpected_error";
         try
         {
-            var result = await send(context, cancellationToken);
+            var result = await send(cancellationToken);
             errorCode = result.Error?.Code;
-            return result.IsSuccess ? (result.Value, active.Model) : CopilotErrors.Unavailable;
+            return result.IsSuccess ? result : CopilotErrors.Unavailable;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -64,8 +68,8 @@ public sealed class AiCallRunner(
                     userId,
                     patientId,
                     operation,
-                    active.Provider,
-                    active.Model,
+                    context.Provider,
+                    context.Model,
                     (long)time.GetElapsedTime(started).TotalMilliseconds,
                     errorCode,
                     time.GetUtcNow()),

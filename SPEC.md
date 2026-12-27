@@ -60,7 +60,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | LLM | Local, through Unsloth's `llama-server` (default, model `unsloth/Qwen3.5-4B-GGUF`) or Ollama. Claude provider deferred. |
 | Frontend | React 19 + TypeScript, Vite, React Router, TanStack Query, Tailwind CSS (logical properties for RTL) + shadcn/ui, react-i18next (English + Arabic, RTL) |
 | Database | PostgreSQL 17 (Docker) |
-| Job queue | Redis 8 (Docker), StackExchange.Redis |
+| Job queue and caches | Redis 8 (Docker), StackExchange.Redis |
 | Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters, shared Data Protection keys), Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
 | Tests | xUnit + WebApplicationFactory + Testcontainers, NetArchTest (architecture rules); pytest + respx; Vitest + Testing Library; Playwright (1 E2E) |
 
@@ -87,7 +87,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | `GET /api/patients?search=&page=` · `GET /api/patients/{id}` · `POST /api/patients` · `PUT /api/patients/{id}` | Doctor | Patients |
 | `GET /api/appointments?date=&doctorId=` · `POST /api/appointments` · `PATCH /api/appointments/{id}/status` | Doctor | Appointments |
 | `GET /api/patients/{id}/visits` · `GET /api/visits/{id}` · `POST /api/visits` · `PUT /api/visits/{id}` · `POST /api/visits/{id}/sign` | Doctor | Visit notes. Signed notes return `409` on edit. `PUT` and `sign` carry the `version` the doctor last read; a stale one returns `409`. |
-| `POST /api/patients/{id}/ai/summary` | Doctor | Queues a history summary: `202 { jobId }`. The job's result is `{ summary, visitsUsed, model }`. With no signed visits, `summary` is `null`, `visitsUsed` is 0, and no AI call is made; the UI shows the translated "No prior visits". |
+| `POST /api/patients/{id}/ai/summary` | Doctor | Queues a history summary: `202 { jobId }`. The job's result is `{ summary, visitsUsed, model }`. With no signed visits, `summary` is `null`, `visitsUsed` is 0, and no AI call is made; the UI shows the translated "No prior visits". A stored summary comes back as a job that is already completed; `?refresh=true` asks the model again. |
 | `POST /api/visits/{id}/ai/soap-draft` | Doctor | Queues a draft from RawNotes: `202 { jobId }`. The job's result is the S/O/A/P fields. **The draft is returned, not saved.** |
 | `GET /api/ai/jobs/{id}` | Doctor (own jobs) | `{ id, operation, status, position, result, errorCode }`. Status is `Queued`, `Running`, `Completed` or `Failed`. Unknown, expired or another doctor's job: 404. |
 | `GET /api/ai/jobs/{id}/events` | Doctor (own jobs) | The same object as server-sent events, on every change and at least every 15 seconds. The stream ends when the job finishes. |
@@ -350,4 +350,8 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - `Idempotency-Key` (optional, up to 100 characters) is scoped to the user: repeating a request with the same key returns the same job, and using the key for something else returns 409 `ai_jobs.key_reused`.
 - Every failure of the AI itself appears as `errorCode: ai_unavailable` on the job. With Redis down, the AI endpoints return 503 `ai_unavailable` and everything else keeps working.
 - Closing the page doesn't stop a job.
+- Summaries are cached in Redis for up to 24 hours, one per patient and language, and shared between doctors. Each is stored with a hash of the exact request sent to the model, so signing a visit or changing the patient's data or the model makes it unusable without a separate clearing step. The old text stays in Redis until it is replaced or expires. A prompt change in the AI service is not part of the hash and takes up to 24 hours to show.
+- A summary served from the cache writes no audit row, because no AI call is made.
+- The user lookup on every request is cached for 60 seconds. Changes made through `IUserRepository` clear it at once on every instance, and nothing is cached for the next 5 seconds, so a slow reader can't put old data back. A user changed directly in the database, or while Redis is unreachable, can keep the old access for up to 60 seconds.
+- With Redis down, both caches are skipped and the database is used.
 - Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

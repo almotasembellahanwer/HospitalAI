@@ -2,6 +2,7 @@ using System.Globalization;
 using HospitalAI.Modules.Copilot.Application;
 using HospitalAI.Modules.Copilot.Contracts;
 using HospitalAI.Modules.Copilot.Domain;
+using HospitalAI.Shared.Infrastructure.Redis;
 using HospitalAI.Shared.Kernel;
 using StackExchange.Redis;
 
@@ -18,9 +19,13 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         local seq = redis.call('INCR', KEYS[1])
         local job = ARGV[1] .. ARGV[2]
         redis.call('HSET', job, 'user', ARGV[3], 'operation', ARGV[4], 'target', ARGV[5],
-          'status', 'Queued', 'attempts', 0, 'seq', seq)
+          'refresh', ARGV[7], 'status', 'Queued', 'attempts', 0, 'seq', seq)
         redis.call('EXPIRE', job, ARGV[6])
-        redis.call('ZADD', KEYS[2], seq, ARGV[2])
+        if ARGV[8] then
+          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[8])
+        else
+          redis.call('ZADD', KEYS[2], seq, ARGV[2])
+        end
         if KEYS[3] then redis.call('SET', KEYS[3], ARGV[2], 'EX', ARGV[6]) end
         return ARGV[2]
         """;
@@ -53,8 +58,8 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             redis.call('HSET', job, 'status', 'Running')
             redis.call('EXPIRE', job, ARGV[6])
             redis.call('ZADD', KEYS[2], now + ARGV[2], id)
-            local data = redis.call('HMGET', job, 'user', 'operation', 'target')
-            return { id, data[1], data[2], data[3], tostring(attempt) }
+            local data = redis.call('HMGET', job, 'user', 'operation', 'target', 'refresh')
+            return { id, data[1], data[2], data[3], data[4], tostring(attempt) }
           end
         end
         """;
@@ -100,7 +105,14 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
     private RedisKey Queued => $"{_root}queued";
     private RedisKey Running => $"{_root}running";
 
-    public async Task<Result<Guid>> EnqueueAsync(AiJobRequest request, string? idempotencyKey)
+    public Task<Result<Guid>> EnqueueAsync(AiJobRequest request, string? idempotencyKey) =>
+        AddAsync(request, idempotencyKey, options.PendingTtl, []);
+
+    public Task<Result<Guid>> AddCompletedAsync(AiJobRequest request, string? idempotencyKey, string resultJson) =>
+        AddAsync(request, idempotencyKey, options.ResultTtl, [resultJson]);
+
+    private async Task<Result<Guid>> AddAsync(
+        AiJobRequest request, string? idempotencyKey, TimeSpan lifetime, RedisValue[] result)
     {
         var jobId = Guid.CreateVersion7();
         RedisKey[] keys = string.IsNullOrWhiteSpace(idempotencyKey)
@@ -118,7 +130,9 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
                     request.UserId.ToString(),
                     request.Operation.ToString(),
                     request.TargetId.ToString(),
-                    Seconds(options.PendingTtl),
+                    Seconds(lifetime),
+                    request.Refresh,
+                    .. result,
                 ]))!);
             if (stored == jobId)
             {
@@ -128,7 +142,7 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             var existing = await GetAsync(stored);
             return existing.IsSuccess && existing.Value.Request != request ? CopilotErrors.IdempotencyKeyReused : stored;
         }
-        catch (Exception exception) when (IsRedisFailure(exception))
+        catch (Exception exception) when (RedisFailure.Is(exception))
         {
             return CopilotErrors.Unavailable;
         }
@@ -148,13 +162,13 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             var rank = status == AiJobStatus.Queued ? await Db.SortedSetRankAsync(Queued, jobId.ToString()) : null;
             return new AiJobState(
                 jobId,
-                ReadRequest(fields["user"], fields["operation"], fields["target"]),
+                ReadRequest(fields["user"], fields["operation"], fields["target"], fields["refresh"]),
                 status,
                 rank is null ? null : (int)rank.Value + 1,
                 fields.GetValueOrDefault("result"),
                 fields.GetValueOrDefault("error"));
         }
-        catch (Exception exception) when (IsRedisFailure(exception))
+        catch (Exception exception) when (RedisFailure.Is(exception))
         {
             return CopilotErrors.Unavailable;
         }
@@ -182,8 +196,8 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         var values = (string[])claimed!;
         return new AiJobLease(
             Guid.Parse(values[0]),
-            ReadRequest(values[1], values[2], values[3]),
-            int.Parse(values[4], CultureInfo.InvariantCulture));
+            ReadRequest(values[1], values[2], values[3], values[4]),
+            int.Parse(values[5], CultureInfo.InvariantCulture));
     }
 
     public Task<bool> RenewAsync(AiJobLease lease) => ChangeAsync(
@@ -197,16 +211,14 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
 
     public Task<bool> ReleaseAsync(AiJobLease lease) => ChangeAsync(ReleaseScript, lease);
 
-    internal static bool IsRedisFailure(Exception exception) => exception is RedisException or TimeoutException;
-
     private async Task<bool> ChangeAsync(string script, AiJobLease lease, params RedisValue[] arguments) =>
         (int)await Db.ScriptEvaluateAsync(
             script,
             [JobKey(lease.JobId), Running, Queued],
             [lease.JobId.ToString(), lease.Attempt, .. arguments]) == 1;
 
-    private static AiJobRequest ReadRequest(string user, string operation, string target) =>
-        new(Guid.Parse(user), Enum.Parse<AiOperation>(operation), Guid.Parse(target));
+    private static AiJobRequest ReadRequest(string user, string operation, string target, string refresh) =>
+        new(Guid.Parse(user), Enum.Parse<AiOperation>(operation), Guid.Parse(target), refresh == "1");
 
     private static long Seconds(TimeSpan duration) => (long)duration.TotalSeconds;
 

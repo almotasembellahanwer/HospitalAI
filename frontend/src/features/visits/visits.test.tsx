@@ -113,6 +113,19 @@ describe('patient page', () => {
     expect(await screen.findByText('No prior visits.')).toBeTruthy()
   })
 
+  it('asks for a fresh summary only when the doctor regenerates it', async () => {
+    const { backend, calls } = visitBackend()
+    backend.routes['POST /api/patients/p1/ai/summary?refresh=true'] = acceptJob(backend, 'fresh-job', {
+      status: 'Completed',
+      result: { summary: 'Fresh summary.', visitsUsed: 3, model: 'm' },
+    })
+    renderApp('/patients/p1')
+    await screen.findByText('Known hypertension.')
+    click('Regenerate')
+    expect(await screen.findByText('Fresh summary.')).toBeTruthy()
+    expect(calls('POST', '/api/patients/p1/ai/summary')).toHaveLength(1)
+  })
+
   it('keeps the page working when AI is unavailable and can try again', async () => {
     const { backend, calls } = visitBackend()
     const working = backend.routes['POST /api/patients/p1/ai/summary']

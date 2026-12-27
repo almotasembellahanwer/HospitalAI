@@ -1,5 +1,6 @@
 using HospitalAI.Modules.Copilot.Application;
 using HospitalAI.Modules.Copilot.Contracts;
+using HospitalAI.Shared.Infrastructure.Redis;
 using HospitalAI.Shared.Kernel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,7 +33,7 @@ internal sealed partial class AiJobWorker(
                     pause = options.PollInterval;
                 }
             }
-            catch (Exception exception) when (RedisAiJobStore.IsRedisFailure(exception))
+            catch (Exception exception) when (RedisFailure.Is(exception))
             {
                 LogRedisFailure(exception.GetType().Name);
                 pause = RedisRetryDelay;
@@ -101,7 +102,7 @@ internal sealed partial class AiJobWorker(
                     return;
                 }
             }
-            catch (Exception exception) when (RedisAiJobStore.IsRedisFailure(exception))
+            catch (Exception exception) when (RedisFailure.Is(exception))
             {
                 LogRedisFailure(exception.GetType().Name);
             }
