@@ -11,10 +11,13 @@ from app.providers.registry import build_registry
 from tests.conftest import API_KEY
 
 TAGS_URL = "http://localhost:11434/api/tags"
+UNSLOTH_MODELS_URL = "http://127.0.0.1:8081/v1/models"
+UNSLOTH_DOWN = {"provider": "unsloth", "available": False, "models": []}
 HEADERS = {"X-Api-Key": API_KEY}
 
 
 def get_providers(client: TestClient):
+    respx.get(UNSLOTH_MODELS_URL).mock(side_effect=httpx.ConnectError("refused"))
     return client.get("/v1/providers", headers=HEADERS)
 
 
@@ -26,32 +29,36 @@ def test_lists_installed_model_names(client: TestClient):
     response = get_providers(client)
     assert response.status_code == 200
     assert response.json() == [
-        {"provider": "ollama", "available": True, "models": ["qwen2.5:7b", "qwen2.5-coder:7b"]}
+        UNSLOTH_DOWN,
+        {"provider": "ollama", "available": True, "models": ["qwen2.5:7b", "qwen2.5-coder:7b"]},
     ]
 
 
 @respx.mock
 def test_up_with_no_models_is_available_and_empty(client: TestClient):
     respx.get(TAGS_URL).respond(json={"models": []})
-    assert get_providers(client).json() == [{"provider": "ollama", "available": True, "models": []}]
+    assert get_providers(client).json() == [
+        UNSLOTH_DOWN,
+        {"provider": "ollama", "available": True, "models": []},
+    ]
 
 
 @respx.mock
 def test_many_models_are_all_listed(client: TestClient):
     names = [f"model-{i}:7b" for i in range(60)]
     respx.get(TAGS_URL).respond(json={"models": [{"name": n} for n in names]})
-    assert get_providers(client).json()[0]["models"] == names
+    assert get_providers(client).json()[1]["models"] == names
 
 
 @respx.mock
 def test_next_call_reflects_installed_and_removed_models(client: TestClient):
     route = respx.get(TAGS_URL)
     route.respond(json={"models": [{"name": "a"}]})
-    assert get_providers(client).json()[0]["models"] == ["a"]
+    assert get_providers(client).json()[1]["models"] == ["a"]
     route.respond(json={"models": [{"name": "a"}, {"name": "b"}]})
-    assert get_providers(client).json()[0]["models"] == ["a", "b"]
+    assert get_providers(client).json()[1]["models"] == ["a", "b"]
     route.respond(json={"models": [{"name": "b"}]})
-    assert get_providers(client).json()[0]["models"] == ["b"]
+    assert get_providers(client).json()[1]["models"] == ["b"]
 
 
 @respx.mock
@@ -59,16 +66,19 @@ def test_ollama_down_is_200_unavailable(client: TestClient):
     respx.get(TAGS_URL).mock(side_effect=httpx.ConnectError("refused"))
     response = get_providers(client)
     assert response.status_code == 200
-    assert response.json() == [{"provider": "ollama", "available": False, "models": []}]
+    assert response.json() == [
+        UNSLOTH_DOWN,
+        {"provider": "ollama", "available": False, "models": []},
+    ]
 
 
 @respx.mock
 def test_ollama_recovers_on_next_call(client: TestClient):
     route = respx.get(TAGS_URL)
     route.mock(side_effect=httpx.ConnectError("refused"))
-    assert get_providers(client).json()[0]["available"] is False
+    assert get_providers(client).json()[1]["available"] is False
     route.mock(return_value=httpx.Response(200, json={"models": [{"name": "a"}]}))
-    assert get_providers(client).json()[0] == {
+    assert get_providers(client).json()[1] == {
         "provider": "ollama",
         "available": True,
         "models": ["a"],
@@ -80,7 +90,7 @@ def test_ollama_timeout_is_unavailable(client: TestClient):
     respx.get(TAGS_URL).mock(side_effect=httpx.ReadTimeout("slow"))
     response = get_providers(client)
     assert response.status_code == 200
-    assert response.json()[0]["available"] is False
+    assert response.json()[1]["available"] is False
 
 
 def test_configured_timeout_is_used_for_ollama():
@@ -94,13 +104,16 @@ def test_malformed_json_is_unavailable(client: TestClient):
     respx.get(TAGS_URL).respond(content=b"not json")
     response = get_providers(client)
     assert response.status_code == 200
-    assert response.json() == [{"provider": "ollama", "available": False, "models": []}]
+    assert response.json() == [
+        UNSLOTH_DOWN,
+        {"provider": "ollama", "available": False, "models": []},
+    ]
 
 
 @respx.mock
 def test_wrong_shape_is_unavailable(client: TestClient):
     respx.get(TAGS_URL).respond(json={"unexpected": True})
-    assert get_providers(client).json()[0]["available"] is False
+    assert get_providers(client).json()[1]["available"] is False
 
 
 @respx.mock
@@ -109,16 +122,19 @@ def test_non_200_is_unavailable(client: TestClient, status: int):
     respx.get(TAGS_URL).respond(status_code=status)
     response = get_providers(client)
     assert response.status_code == 200
-    assert response.json() == [{"provider": "ollama", "available": False, "models": []}]
+    assert response.json() == [
+        UNSLOTH_DOWN,
+        {"provider": "ollama", "available": False, "models": []},
+    ]
 
 
 @respx.mock
 def test_uses_configured_ollama_url():
     settings = Settings(api_key=API_KEY, ollama_url="http://ollama.test:1234/")
     route = respx.get("http://ollama.test:1234/api/tags").respond(json={"models": []})
-    response = TestClient(create_app(settings)).get("/v1/providers", headers=HEADERS)
+    response = get_providers(TestClient(create_app(settings)))
     assert route.called
-    assert response.json()[0]["available"] is True
+    assert response.json()[1]["available"] is True
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-Api-Key": "wrong"}])

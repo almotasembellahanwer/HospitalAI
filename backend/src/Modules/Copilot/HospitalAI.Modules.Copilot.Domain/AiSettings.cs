@@ -6,8 +6,8 @@ namespace HospitalAI.Modules.Copilot.Domain;
 public sealed class AiSettings : Entity
 {
     public const int NameMaxLength = 100;
-    public const string DefaultProvider = "ollama";
-    public const string DefaultModel = "qwen2.5:7b";
+    public const string DefaultProvider = "unsloth";
+    public const string DefaultModel = "unsloth/Qwen3.5-4B-GGUF";
     public static readonly Guid SingletonId = new("0193a000-0000-7000-8000-000000000001");
 
     private AiSettings()

@@ -1,6 +1,7 @@
 from app.config import Settings
 from app.providers.base import LLMProvider, UnknownProviderError
 from app.providers.ollama import OllamaProvider
+from app.providers.unsloth import UnslothProvider
 
 
 class ProviderRegistry:
@@ -21,4 +22,7 @@ def build_registry(settings: Settings) -> ProviderRegistry:
     ollama = OllamaProvider(
         settings.ollama_url, settings.ollama_timeout_seconds, settings.ollama_num_ctx
     )
-    return ProviderRegistry([ollama])
+    unsloth = UnslothProvider(
+        settings.unsloth_url, settings.unsloth_timeout_seconds, settings.unsloth_api_key
+    )
+    return ProviderRegistry([unsloth, ollama])

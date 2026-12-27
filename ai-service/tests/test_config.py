@@ -6,7 +6,15 @@ from app.config import Settings
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("API_KEY", "OLLAMA_URL", "OLLAMA_TIMEOUT_SECONDS", "REQUEST_TIMEOUT_SECONDS"):
+    for name in (
+        "API_KEY",
+        "OLLAMA_URL",
+        "OLLAMA_TIMEOUT_SECONDS",
+        "UNSLOTH_URL",
+        "UNSLOTH_API_KEY",
+        "UNSLOTH_TIMEOUT_SECONDS",
+        "REQUEST_TIMEOUT_SECONDS",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -39,6 +47,9 @@ def test_defaults_when_unset():
     settings = build(api_key="k")
     assert settings.ollama_url == "http://localhost:11434"
     assert settings.ollama_timeout_seconds == 150
+    assert settings.unsloth_url == "http://127.0.0.1:8081"
+    assert settings.unsloth_api_key == ""
+    assert settings.unsloth_timeout_seconds == 150
     assert settings.request_timeout_seconds == 160
 
 
@@ -46,5 +57,7 @@ def test_defaults_when_unset():
 def test_invalid_timeout_refuses_to_start(value):
     with pytest.raises(ValidationError):
         build(api_key="k", ollama_timeout_seconds=value)
+    with pytest.raises(ValidationError):
+        build(api_key="k", unsloth_timeout_seconds=value)
     with pytest.raises(ValidationError):
         build(api_key="k", request_timeout_seconds=value)

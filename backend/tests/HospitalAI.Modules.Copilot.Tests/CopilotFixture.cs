@@ -12,9 +12,9 @@ public sealed record SentRequest(string Path, string? ApiKey, string Body);
 /// <summary>Stands in for the Python service at the HTTP level, so tests see the exact bytes that would be sent.</summary>
 public sealed class StubAiService : HttpMessageHandler
 {
-    public const string ProvidersJson = """[{"provider":"ollama","available":true,"models":["qwen2.5:7b","other:1b"]}]""";
-    public const string DraftJson = """{"subjective":"S","objective":"O","assessment":"A","plan":"P","provider":"ollama","model":"m","latencyMs":5}""";
-    public const string SummaryJson = """{"summary":"Known asthma.","visitsUsed":1,"provider":"ollama","model":"m","latencyMs":5}""";
+    public const string ProvidersJson = """[{"provider":"unsloth","available":true,"models":["unsloth/Qwen3.5-4B-GGUF"]},{"provider":"ollama","available":true,"models":["qwen2.5:7b","other:1b"]}]""";
+    public const string DraftJson = """{"subjective":"S","objective":"O","assessment":"A","plan":"P","provider":"unsloth","model":"m","latencyMs":5}""";
+    public const string SummaryJson = """{"summary":"Known asthma.","visitsUsed":1,"provider":"unsloth","model":"m","latencyMs":5}""";
 
     public List<SentRequest> Sent { get; } = [];
 

@@ -6,11 +6,11 @@ A hospital management system with an AI doctor copilot. A doctor gets an AI summ
 
 ## Stack
 - **Backend:** .NET 10 modular monolith (Clean Architecture per module, CQRS in code), PostgreSQL
-- **AI service:** Python + FastAPI, local LLM via Ollama (`qwen2.5:7b`), swappable providers
+- **AI service:** Python + FastAPI, local LLM from Unsloth (Qwen3.5 4B) or Ollama, swappable at runtime
 - **Frontend:** React 19 + TypeScript, Tailwind, shadcn/ui, English/Arabic (RTL)
 
 ## Quick start
-You need Docker, the .NET 10 SDK, `uv`, Node.js, and Ollama with `qwen2.5:7b`.
+You need Docker, the .NET 10 SDK, `uv`, Node.js, and [Unsloth Studio](https://unsloth.ai), which includes the `llama-server` program that runs the model.
 
 ```bash
 cp .env.example .env   # then edit the values
@@ -27,10 +27,15 @@ dotnet user-secrets set "AiService:ApiKey" "<ai key>"
 Then run each of these in its own terminal, from the repo root:
 
 ```bash
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M --alias unsloth/Qwen3.5-4B-GGUF --no-mmproj --port 8081 -c 8192 -np 1
 cd ai-service && API_KEY="<ai key>" uv run uvicorn app.main:app --port 8000
 cd backend && dotnet run --project src/Bootstrapper/HospitalAI.Host
 cd frontend && npm install && npm run dev
 ```
+
+The first command downloads the model (2.6 GB) the first time. On Windows, Unsloth Studio puts `llama-server.exe` in `%USERPROFILE%\.unsloth\llama.cpp\build\bin\Release`.
+
+To use Ollama instead, install a model there and select it with `PUT /api/admin/ai/settings`, signed in as an admin.
 
 In PowerShell, set the key first with `$env:API_KEY="<ai key>"`. Open http://localhost:5173 and sign in as `doctor@hospital.local`. The first start adds four synthetic patients.
 

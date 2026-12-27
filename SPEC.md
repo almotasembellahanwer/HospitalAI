@@ -21,14 +21,14 @@ A hospital management system with an AI doctor copilot. V1 delivers a minimal cl
 ## Architecture
 
 ```
-React SPA ──cookie auth──▶ ASP.NET Core API ──X-Api-Key──▶ FastAPI AI service ──▶ Ollama (local)
+React SPA ──cookie auth──▶ ASP.NET Core API ──X-Api-Key──▶ FastAPI AI service ──▶ Unsloth or Ollama (local)
                                  │                                │
                              PostgreSQL                      (Claude: later)
 ```
 
 - **The .NET side is a modular monolith.** It ships as one deployable, but each module is a self-contained Clean Architecture slice with its own DbContext and its own Postgres schema. Any module can be extracted into a microservice later without being rewritten (see ADR-0001).
 - **The browser never calls the AI service directly.** .NET owns auth, data, and the active-model setting. On every AI call it sends the patient context, the chosen `provider`/`model`, and the user's `language`, so a model switch takes effect on the next request.
-- **The AI service is stateless.** It has no database. It holds a provider interface (`LLMProvider`) with one implementation in V1: `OllamaProvider`.
+- **The AI service is stateless.** It has no database. It holds a provider interface (`LLMProvider`) with two implementations: `UnslothProvider` (the `llama-server` that ships with Unsloth, through its OpenAI-compatible API) and `OllamaProvider`.
 - The Vite dev server proxies `/api` to .NET, so the app is same-origin and the auth cookie needs no CORS setup.
 
 ### Modules
@@ -57,7 +57,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 |---|---|
 | Backend | .NET 10 (LTS) modular monolith, ASP.NET Core controllers (`[ApiController]`), EF Core 10 + Npgsql (DbContext per module), ASP.NET Core Identity (cookie auth), FluentValidation, Scrutor (handler registration and decorators) |
 | AI service | Python 3.13, FastAPI, Pydantic v2, httpx, managed with `uv` |
-| LLM | Ollama local. Default model `qwen2.5:7b`. Claude provider deferred. |
+| LLM | Local, through Unsloth's `llama-server` (default, model `unsloth/Qwen3.5-4B-GGUF`) or Ollama. Claude provider deferred. |
 | Frontend | React 19 + TypeScript, Vite, React Router, TanStack Query, Tailwind CSS (logical properties for RTL) + shadcn/ui, react-i18next (English + Arabic, RTL) |
 | Database | PostgreSQL 17 (Docker) |
 | Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters, shared Data Protection keys), Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
@@ -97,7 +97,7 @@ Errors use RFC 9457 `ProblemDetails`. When AI fails, the API returns `503` with 
 
 ```
 GET  /health                    → { "status": "ok" }
-GET  /v1/providers              → [{ "provider": "ollama", "available": true, "models": ["mistral", ...] }]
+GET  /v1/providers              → [{ "provider": "unsloth", "available": true, "models": ["unsloth/Qwen3.5-4B-GGUF"] }, { "provider": "ollama", ... }]
 
 POST /v1/summaries/patient-history
   req: { provider, model, language,                     // "en" | "ar": output language
@@ -113,15 +113,15 @@ POST /v1/notes/soap-draft
 ```
 
 - .NET sends **no direct identifiers** (no name, MRN, phone, or exact date of birth). It sends age and clinical fields only.
-- SOAP output uses Ollama's JSON-schema `format` and is validated with Pydantic. On invalid output it retries once, then returns `502 {code: "invalid_model_output"}`.
-- An unknown provider or model returns `400`. If Ollama is unreachable, it returns `503`. The .NET-side timeout is 170s, above the AI service's 160s request timeout and 150s Ollama timeout (the spike measured up to 105s).
+- SOAP output is constrained by a JSON schema (`response_format` for Unsloth, `format` for Ollama) and is validated with Pydantic. On invalid output it retries once, then returns `502 {code: "invalid_model_output"}`.
+- An unknown provider or model returns `400`. If the provider is unreachable, it returns `503`. The .NET-side timeout is 170s, above the AI service's 160s request timeout and 150s provider timeout (the spike measured up to 105s).
 
 ## Commands
 
 ```bash
 # Infrastructure
 docker compose up -d                          # PostgreSQL on :5432
-ollama serve                                  # if not already running
+llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M --alias unsloth/Qwen3.5-4B-GGUF --no-mmproj --port 8081 -c 8192 -np 1
 
 # Backend (backend/)
 dotnet build HospitalAI.slnx
@@ -177,7 +177,7 @@ HospitalAI/
 │   ├── app/
 │   │   ├── main.py
 │   │   ├── routers/            → providers, summaries, notes
-│   │   ├── providers/          → base.py (LLMProvider protocol), ollama.py, registry.py
+│   │   ├── providers/          → base.py (LLMProvider protocol), unsloth.py, ollama.py, registry.py
 │   │   ├── prompts/            → versioned prompt templates
 │   │   └── schemas.py
 │   └── tests/
@@ -268,7 +268,7 @@ class LLMProvider(Protocol):
 |---|---|---|---|
 | Architecture | NetArchTest: layer direction inside each module; modules reference only other modules' `Contracts`; Domain has no EF Core or ASP.NET references; command handlers don't use `AsNoTracking`, query handlers don't call `SaveChanges` | — | — |
 | Unit | Domain rules (signing, status transitions) | Prompt building, schema validation, retry-on-invalid | Components with logic (SOAP editor, model picker) |
-| Integration | Controllers via WebApplicationFactory + Testcontainers Postgres, with a **fake AI client** | Routers via FastAPI TestClient, Ollama mocked with respx | — |
+| Integration | Controllers via WebApplicationFactory + Testcontainers Postgres, with a **fake AI client** | Routers via FastAPI TestClient, model servers mocked with respx | — |
 | E2E | — | — | 1 Playwright test: the full demo flow (success criteria 1–4) |
 
 - AI tests never depend on real model output. The real model is checked by one manual smoke test per prompt change.
@@ -286,9 +286,9 @@ class LLMProvider(Protocol):
 1. **Summary:** a doctor opening a seeded patient with at least 3 signed visits gets a summary that mentions their allergies and chronic conditions. A patient with no visits gets "No prior visits" without an LLM call.
 2. **SOAP draft:** for typed rough notes, the four S/O/A/P fields are filled in the editor, marked "AI draft", editable, and **not saved** until the doctor saves.
 3. **Signing:** a signed note is read-only in the UI, and `PUT` on it returns `409`.
-4. **Model switch:** the admin dropdown lists only models installed in Ollama. After the admin selects a different model, the next AI call's audit log row records the new model, with no restart.
+4. **Model switch:** the admin dropdown lists only models that Unsloth or Ollama currently offers. After the admin selects a different model, the next AI call's audit log row records the new model, with no restart.
 5. **Authorization:** a Doctor gets `403` on `/api/admin/*`. An unauthenticated request gets `401` on every route except login. A request to the AI service without `X-Api-Key` gets `401`.
-6. **Resilience:** with Ollama stopped, AI buttons show "AI unavailable" and patients, appointments, and notes all keep working.
+6. **Resilience:** with the model server stopped, AI buttons show "AI unavailable" and patients, appointments, and notes all keep working.
 7. **Privacy:** no request to the AI service contains name, MRN, phone, or date of birth (enforced by an integration test on the fake AI client).
 8. **Audit:** every AI call, successful or not, writes one `AiAuditLog` row.
 9. **Bilingual:** switching to Arabic flips the whole layout to RTL with no untranslated strings (a test fails on a missing translation key), and AI summaries and drafts come back in Arabic.
@@ -320,7 +320,7 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 
 ## Decisions
 
-- Default model: `qwen2.5:7b`.
+- Default model: `unsloth/Qwen3.5-4B-GGUF` through the `unsloth` provider, with thinking turned off. The migration changes only an untouched default and keeps a model that an admin chose. Results are in [the spike](docs/spikes/soap-qwen35-unsloth.md).
 - UI languages: English and Arabic (RTL), switchable per user. AI output follows the user's UI language.
 - Doctors book their own appointments in V1. There is no receptionist role.
 - The .NET side is a modular monolith, with Clean Architecture per module (ADR-0001).
@@ -340,5 +340,5 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - A SOAP draft needs saved, non-blank raw notes on the caller's own unsigned visit: blank returns 400, someone else's visit 403, a signed visit 409.
 - `AiDrafted` and `AiModel` are set when a save says the text came from an AI draft, and they stay set through later edits.
 - Raw notes and SOAP text are free text. The API never adds identifiers to an AI request, but it doesn't redact a name that a doctor types into a note.
-- The Ollama context window is set to 8,192 tokens, because the default can silently cut long notes and histories.
+- The context window is 8,192 tokens (`OLLAMA_NUM_CTX` for Ollama, `-c 8192` on the Unsloth server), because the default can silently cut long notes and histories.
 - Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

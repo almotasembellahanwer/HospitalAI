@@ -98,8 +98,8 @@ namespace HospitalAI.Modules.Copilot.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("0193a000-0000-7000-8000-000000000001"),
-                            Model = "qwen2.5:7b",
-                            Provider = "ollama",
+                            Model = "unsloth/Qwen3.5-4B-GGUF",
+                            Provider = "unsloth",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });

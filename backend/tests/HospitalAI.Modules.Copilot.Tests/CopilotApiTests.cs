@@ -29,7 +29,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var draft = await response.Content.ReadFromJsonAsync<Draft>(Ct);
-        Assert.Equal(new Draft("S", "O", "A", "P", "qwen2.5:7b"), draft);
+        Assert.Equal(new Draft("S", "O", "A", "P", "unsloth/Qwen3.5-4B-GGUF"), draft);
         var visit = await GetVisitAsync(visitId);
         Assert.Equal(string.Empty, visit.GetProperty("subjective").GetString());
         Assert.False(visit.GetProperty("aiDrafted").GetBoolean());
@@ -37,7 +37,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         Assert.True(audit.Success);
         Assert.Null(audit.ErrorCode);
         Assert.Equal(AiOperation.SoapDraft, audit.Operation);
-        Assert.Equal(("ollama", "qwen2.5:7b"), (audit.Provider, audit.Model));
+        Assert.Equal(("unsloth", "unsloth/Qwen3.5-4B-GGUF"), (audit.Provider, audit.Model));
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
 
         var summary = await (await SummaryAsync(patientId)).Content.ReadFromJsonAsync<Summary>(Ct);
 
-        Assert.Equal(new Summary("Known asthma.", 1, "qwen2.5:7b"), summary);
+        Assert.Equal(new Summary("Known asthma.", 1, "unsloth/Qwen3.5-4B-GGUF"), summary);
         Assert.Equal(AiOperation.Summary, Assert.Single(await AuditAsync(patientId)).Operation);
     }
 
@@ -214,14 +214,16 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         }
         finally
         {
-            await PutSettingsAsync("ollama", "qwen2.5:7b");
+            await PutSettingsAsync("unsloth", "unsloth/Qwen3.5-4B-GGUF");
         }
 
-        Assert.Equal("other:1b", Assert.Single(await AuditAsync(patientId)).Model);
+        var audit = Assert.Single(await AuditAsync(patientId));
+        Assert.Equal(("ollama", "other:1b"), (audit.Provider, audit.Model));
     }
 
     [Theory]
     [InlineData("ollama", "not-installed", HttpStatusCode.BadRequest)]
+    [InlineData("ollama", "unsloth/Qwen3.5-4B-GGUF", HttpStatusCode.BadRequest)]
     [InlineData("claude", "qwen2.5:7b", HttpStatusCode.BadRequest)]
     [InlineData("", "", HttpStatusCode.BadRequest)]
     [InlineData(null, null, HttpStatusCode.BadRequest)]
@@ -230,14 +232,14 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         Assert.Equal(expected, (await PutSettingsAsync(provider, model)).StatusCode);
 
         var settings = await _api.Admin.GetFromJsonAsync<JsonElement>(Url("/api/admin/ai/settings"), Ct);
-        Assert.Equal("qwen2.5:7b", settings.GetProperty("model").GetString());
+        Assert.Equal("unsloth/Qwen3.5-4B-GGUF", settings.GetProperty("model").GetString());
     }
 
     [Fact]
     public async Task Settings_cannot_be_checked_while_the_provider_is_down()
     {
-        _api.Ai.Override = _ => Task.FromResult(StubAiService.Json("""[{"provider":"ollama","available":false,"models":[]}]"""));
-        await AssertProblemAsync(await PutSettingsAsync("ollama", "qwen2.5:7b"), HttpStatusCode.ServiceUnavailable, "ai_unavailable");
+        _api.Ai.Override = _ => Task.FromResult(StubAiService.Json("""[{"provider":"unsloth","available":false,"models":[]}]"""));
+        await AssertProblemAsync(await PutSettingsAsync("unsloth", "unsloth/Qwen3.5-4B-GGUF"), HttpStatusCode.ServiceUnavailable, "ai_unavailable");
 
         _api.Ai.Override = _ => throw new HttpRequestException("refused");
         await AssertProblemAsync(await _api.Admin.GetAsync(Url("/api/admin/ai/providers"), Ct), HttpStatusCode.ServiceUnavailable, "ai_unavailable");

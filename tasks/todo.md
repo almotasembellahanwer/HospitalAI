@@ -216,6 +216,7 @@ The first module, which sets the template every other module copies.
 This track comes before the remaining UI tasks above (T13, T14, T20, T24).
 
 - [x] **P1: AI flow.** T15 to T19 and T21 to T23, except the boxes still open above
+- [x] **P1b: Unsloth provider.** Qwen3.5 4B through Unsloth's server is the default; Ollama stays available. Paths: [path-table-unsloth.md](path-table-unsloth.md)
 - [ ] **P2: Concurrency.** Redis job queue for AI calls, a cap on parallel jobs, idempotency keys, live progress in the UI
 - [ ] **P3: Caching.** AI summaries (cleared on sign) and the per-request user lookup
 - [ ] **P4: Rate limiting.** Per-user limits shared through Redis, stricter for AI and login
