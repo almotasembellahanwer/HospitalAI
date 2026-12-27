@@ -125,6 +125,16 @@ describe('login form', () => {
     expect(button.disabled).toBe(false)
   })
 
+  it('says to wait after too many sign-in attempts', async () => {
+    const backend = createBackend(null)
+    loginRoutes(backend, doctor, () => Response.json({ code: 'rate_limited' }, { status: 429 }))
+    renderApp('/login')
+    await type('Email', 'doc@x.com')
+    await type('Password', 'pw')
+    submit()
+    expect(await screen.findByText('Too many attempts. Wait a few minutes and try again.')).toBeTruthy()
+  })
+
   it('shows a generic message on a network failure', async () => {
     const backend = createBackend(null)
     loginRoutes(backend, doctor, () => {

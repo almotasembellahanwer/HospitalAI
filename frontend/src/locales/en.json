@@ -28,7 +28,8 @@
   "errors": {
     "forbidden": "You do not have access to this page.",
     "loading": "Loading...",
-    "notFound": "Not found."
+    "notFound": "Not found.",
+    "tooManyRequests": "Too many attempts. Wait a few minutes and try again."
   },
   "patients": {
     "search": "Search by name or MRN",
@@ -70,6 +71,7 @@
     "regenerate": "Regenerate",
     "retry": "Try again",
     "unavailable": "AI unavailable. Try again later.",
+    "tooMany": "Too many AI requests are waiting. Wait for one to finish.",
     "queued": "Waiting for the AI. Place in the queue: {{position}}",
     "draft": "Draft with AI",
     "drafting": "Drafting the note. This can take a minute or two...",

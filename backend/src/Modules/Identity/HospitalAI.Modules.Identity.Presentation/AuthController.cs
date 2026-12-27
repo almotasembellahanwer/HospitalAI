@@ -1,13 +1,17 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using HospitalAI.Modules.Identity.Application;
 using HospitalAI.Modules.Identity.Contracts;
 using HospitalAI.Shared.Infrastructure.Http;
+using HospitalAI.Shared.Infrastructure.RateLimiting;
 using HospitalAI.Shared.Kernel;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace HospitalAI.Modules.Identity.Presentation;
 
@@ -21,12 +25,20 @@ public sealed class AuthController : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     public async Task<IResult> Login(
         LoginRequest request,
         [FromServices] ICommandHandler<LoginCommand, Guid> login,
         [FromServices] IQueryHandler<GetCurrentUserQuery, CurrentUserDto> currentUser,
+        [FromServices] RequestLimiter limiter,
+        [FromServices] RateLimitSettings limits,
         CancellationToken cancellationToken)
     {
+        if (await limiter.TakeAsync(AccountKey(request.Email), limits.LoginPerAccount) is { } wait)
+        {
+            return HttpContext.TooManyRequestsResult(wait);
+        }
+
         var loggedIn = await login.Handle(new LoginCommand(request.Email, request.Password), cancellationToken);
         if (!loggedIn.IsSuccess)
         {
@@ -70,6 +82,12 @@ public sealed class AuthController : ControllerBase
         [FromServices] ICommandHandler<SetLanguageCommand> setLanguage,
         CancellationToken cancellationToken) =>
         (await setLanguage.Handle(new SetLanguageCommand(CurrentUserId(), request.Language), cancellationToken)).ToHttpResult();
+
+    private string AccountKey(string? email)
+    {
+        var account = SHA256.HashData(Encoding.UTF8.GetBytes(email?.Trim().ToLowerInvariant() ?? string.Empty));
+        return $"account:{HttpContext.ClientAddress()}:{Convert.ToHexString(account)}";
+    }
 
     private Guid CurrentUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

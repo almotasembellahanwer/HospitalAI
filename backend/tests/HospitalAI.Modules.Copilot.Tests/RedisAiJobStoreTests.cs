@@ -136,6 +136,24 @@ public sealed class RedisAiJobStoreTests(RedisFixture redis) : IClassFixture<Red
     }
 
     [Fact]
+    public async Task One_doctor_cannot_fill_the_queue()
+    {
+        var store = Store(RedisFixture.NewOptions() with { MaxUnfinishedPerUser = 3 });
+        var request = NewRequest();
+        var results = await Task.WhenAll(Enumerable.Range(0, 10).Select(i => store.EnqueueAsync(request with { TargetId = Guid.NewGuid() }, $"key-{i}")));
+
+        Assert.Equal(3, results.Count(r => r.IsSuccess));
+        Assert.All(results.Where(r => !r.IsSuccess), r => Assert.Equal("ai_jobs.too_many", r.Error!.Code));
+        Assert.True((await store.EnqueueAsync(NewRequest(), null)).IsSuccess);
+        Assert.True((await store.AddCompletedAsync(request, null, "{}")).IsSuccess);
+
+        var running = await store.ClaimAsync();
+        Assert.False((await store.EnqueueAsync(request, null)).IsSuccess);
+        await store.CompleteAsync(running!, "{}");
+        Assert.True((await store.EnqueueAsync(request, null)).IsSuccess);
+    }
+
+    [Fact]
     public async Task Expired_jobs_are_skipped_and_results_do_not_stay()
     {
         var store = Store(RedisFixture.NewOptions() with { PendingTtl = TimeSpan.FromSeconds(1), ResultTtl = TimeSpan.FromSeconds(1) });

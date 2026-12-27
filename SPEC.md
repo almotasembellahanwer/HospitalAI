@@ -354,4 +354,9 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - A summary served from the cache writes no audit row, because no AI call is made.
 - The user lookup on every request is cached for 60 seconds. Changes made through `IUserRepository` clear it at once on every instance, and nothing is cached for the next 5 seconds, so a slow reader can't put old data back. A user changed directly in the database, or while Redis is unreachable, can keep the old access for up to 60 seconds.
 - With Redis down, both caches are skipped and the database is used.
+- Request limits are counted in Redis, so all API instances share them: 300 requests a minute per user (per IP address when signed out), 10 AI requests a minute per user, 30 sign-ins a minute per IP address, and 10 sign-ins per 5 minutes for one account from one address. Unused allowance refills steadily. `/health` is not limited. The numbers can be changed under `RateLimits`.
+- Successful sign-ins count too, and an unknown email is limited like a real one, so the limit doesn't reveal which accounts exist. The email is stored only as a hash. An attacker using many addresses is not stopped by the per-account limit, because a limit on the account alone would let anyone lock a doctor out.
+- Going over a limit returns 429 `rate_limited` with `Retry-After`. A user can have 5 unfinished AI jobs (`AiJobs:MaxUnfinishedPerUser`); one more returns 429 `ai_jobs.too_many`.
+- With Redis down, requests are not limited, so doctors can keep working. This includes sign-in attempts.
+- The IP address is the direct connection's. Behind the load balancer (step 5), the API must be told to trust its forwarded address, or all signed-out users will share one limit.
 - Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

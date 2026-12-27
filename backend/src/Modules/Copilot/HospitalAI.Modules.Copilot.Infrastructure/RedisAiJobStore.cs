@@ -12,21 +12,30 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
 {
     private const string EnqueueScript =
         """
-        if KEYS[3] then
-          local existing = redis.call('GET', KEYS[3])
+        if KEYS[4] then
+          local existing = redis.call('GET', KEYS[4])
           if existing and redis.call('EXISTS', ARGV[1] .. existing) == 1 then return existing end
+        end
+        if not ARGV[9] then
+          local unfinished = 0
+          for _, key in ipairs({ KEYS[2], KEYS[3] }) do
+            for _, id in ipairs(redis.call('ZRANGE', key, 0, -1)) do
+              if redis.call('HGET', ARGV[1] .. id, 'user') == ARGV[3] then unfinished = unfinished + 1 end
+            end
+          end
+          if unfinished >= tonumber(ARGV[8]) then return '' end
         end
         local seq = redis.call('INCR', KEYS[1])
         local job = ARGV[1] .. ARGV[2]
         redis.call('HSET', job, 'user', ARGV[3], 'operation', ARGV[4], 'target', ARGV[5],
           'refresh', ARGV[7], 'status', 'Queued', 'attempts', 0, 'seq', seq)
         redis.call('EXPIRE', job, ARGV[6])
-        if ARGV[8] then
-          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[8])
+        if ARGV[9] then
+          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[9])
         else
           redis.call('ZADD', KEYS[2], seq, ARGV[2])
         end
-        if KEYS[3] then redis.call('SET', KEYS[3], ARGV[2], 'EX', ARGV[6]) end
+        if KEYS[4] then redis.call('SET', KEYS[4], ARGV[2], 'EX', ARGV[6]) end
         return ARGV[2]
         """;
 
@@ -116,12 +125,12 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
     {
         var jobId = Guid.CreateVersion7();
         RedisKey[] keys = string.IsNullOrWhiteSpace(idempotencyKey)
-            ? [Sequence, Queued]
-            : [Sequence, Queued, $"{_root}key:{request.UserId}:{idempotencyKey}"];
+            ? [Sequence, Queued, Running]
+            : [Sequence, Queued, Running, $"{_root}key:{request.UserId}:{idempotencyKey}"];
 
         try
         {
-            var stored = Guid.Parse((string)(await Db.ScriptEvaluateAsync(
+            var added = (string)(await Db.ScriptEvaluateAsync(
                 EnqueueScript,
                 keys,
                 [
@@ -132,8 +141,15 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
                     request.TargetId.ToString(),
                     Seconds(lifetime),
                     request.Refresh,
+                    options.MaxUnfinishedPerUser,
                     .. result,
-                ]))!);
+                ]))!;
+            if (added.Length == 0)
+            {
+                return CopilotErrors.TooManyJobs;
+            }
+
+            var stored = Guid.Parse(added);
             if (stored == jobId)
             {
                 return jobId;

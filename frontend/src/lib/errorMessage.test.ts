@@ -13,4 +13,9 @@ describe('errorMessage', () => {
   it('shows the generic message otherwise', () => {
     expect(errorMessage(t, new ApiError(500, 'x'))).toBe(en.login.failed)
   })
+
+  it('explains request limits', () => {
+    expect(errorMessage(t, new ApiError(429, 'x', undefined, 'rate_limited'))).toBe(en.errors.tooManyRequests)
+    expect(errorMessage(t, new ApiError(429, 'x', undefined, 'ai_jobs.too_many'))).toBe(en.copilot.tooMany)
+  })
 })

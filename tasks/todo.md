@@ -219,6 +219,6 @@ This track comes before the remaining UI tasks above (T13, T14, T20, T24).
 - [x] **P1b: Unsloth provider.** Qwen3.5 4B through Unsloth's server is the default; Ollama stays available. Paths: [path-table-unsloth.md](path-table-unsloth.md)
 - [x] **P2: Concurrency.** Redis job queue for AI calls, a cap on parallel jobs, idempotency keys, live progress in the UI
 - [x] **P3: Caching.** AI summaries (cleared on sign) and the per-request user lookup
-- [ ] **P4: Rate limiting.** Per-user limits shared through Redis, stricter for AI and login
+- [x] **P4: Rate limiting.** Per-user limits shared through Redis, stricter for AI and login
 - [ ] **P5: Load balancing.** Dockerfiles, Nginx, several API instances, shared Data Protection keys
 - [ ] **P6: Reliability and proof.** Retries, circuit breaker, OpenTelemetry, CI, k6 load tests with recorded results

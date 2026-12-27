@@ -5,6 +5,7 @@ using HospitalAI.Modules.Identity.Infrastructure;
 using HospitalAI.Modules.Patients.Infrastructure;
 using HospitalAI.Shared.Infrastructure.Cqrs;
 using HospitalAI.Shared.Infrastructure.Modules;
+using HospitalAI.Shared.Infrastructure.RateLimiting;
 using HospitalAI.Shared.Infrastructure.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +19,7 @@ builder.Services.AddControllers().AddApplicationPart(typeof(HospitalAI.Modules.I
     .AddApplicationPart(typeof(HospitalAI.Modules.Copilot.Presentation.CopilotController).Assembly);
 
 builder.Services.AddRedis(builder.Configuration);
+builder.Services.AddSharedRateLimiting(builder.Configuration);
 var modules = builder.Services.AddModules(builder.Configuration, [new IdentityModule(), new PatientsModule(), new ClinicalModule(), new CopilotModule()]);
 
 // Decorates handlers that are already registered, so it must stay after every module registration.
@@ -28,9 +30,10 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
-app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" })).AllowAnonymous().DisableRateLimiting();
 app.MapControllers();
 
 await app.InitializeModulesAsync(modules);

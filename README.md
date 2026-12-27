@@ -5,7 +5,7 @@ A hospital management system with an AI doctor copilot. A doctor gets an AI summ
 > Status: V1 under construction. See [SPEC.md](SPEC.md) and [tasks/plan.md](tasks/plan.md).
 
 ## Stack
-- **Backend:** .NET 10 modular monolith (Clean Architecture per module, CQRS in code), PostgreSQL, Redis for background AI jobs
+- **Backend:** .NET 10 modular monolith (Clean Architecture per module, CQRS in code), PostgreSQL, Redis for background AI jobs, caching and rate limits
 - **AI service:** Python + FastAPI, local LLM from Unsloth (Qwen3.5 4B) or Ollama, swappable at runtime
 - **Frontend:** React 19 + TypeScript, Tailwind, shadcn/ui, English/Arabic (RTL)
 

@@ -2,10 +2,12 @@ using System.Runtime.CompilerServices;
 using HospitalAI.Modules.Copilot.Application;
 using HospitalAI.Modules.Identity.Contracts;
 using HospitalAI.Shared.Infrastructure.Http;
+using HospitalAI.Shared.Infrastructure.RateLimiting;
 using HospitalAI.Shared.Kernel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Hosting;
 
 namespace HospitalAI.Modules.Copilot.Presentation;
@@ -22,6 +24,7 @@ public sealed class CopilotController : ControllerBase
     private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(15);
 
     [HttpPost("visits/{id:guid}/ai/soap-draft")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<IResult> DraftSoap(
         Guid id,
         [FromHeader(Name = IdempotencyHeader)] string? idempotencyKey,
@@ -30,6 +33,7 @@ public sealed class CopilotController : ControllerBase
         Accepted(await enqueue.Handle(new EnqueueSoapDraftCommand(id, User.UserId(), idempotencyKey), cancellationToken));
 
     [HttpPost("patients/{id:guid}/ai/summary")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
     public async Task<IResult> Summarize(
         Guid id,
         [FromQuery] bool refresh,

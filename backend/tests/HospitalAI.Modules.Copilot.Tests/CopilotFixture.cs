@@ -57,6 +57,8 @@ public sealed class CopilotHostFactory(string connectionString, string redis, St
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("ConnectionStrings:Redis", redis);
+        builder.UseSetting("RateLimits:PerUserPerMinute", "100000");
+        builder.UseSetting("RateLimits:AiPerUserPerMinute", "100000");
         builder.UseSetting("AiJobs:PollInterval", "00:00:00.050");
         builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
         builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");

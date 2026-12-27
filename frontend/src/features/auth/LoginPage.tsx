@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errorMessage'
 import { homePath } from './authApi'
 import { useLogin, useMe } from './useAuth'
 
@@ -53,7 +54,7 @@ export function LoginPage() {
         onError: (error) => {
           if (!mounted.current) return
           const invalid = error instanceof ApiError && (error.status === 401 || error.status === 400)
-          setServerError(invalid ? t('login.invalidCredentials') : t('login.failed'))
+          setServerError(invalid ? t('login.invalidCredentials') : errorMessage(t, error))
         },
       },
     )
