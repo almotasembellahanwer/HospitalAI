@@ -18,8 +18,8 @@ public sealed class CopilotModule : IModule
     // Not "localhost": uvicorn listens on IPv4 only, and Windows spends about 2s trying IPv6 first.
     private const string DefaultAiServiceUrl = "http://127.0.0.1:8000";
 
-    // Longer than the AI service's own 160s limit, so its error code arrives before this gives up.
-    private static readonly TimeSpan AiServiceTimeout = TimeSpan.FromSeconds(170);
+    // Longer than the AI service's own 620s limit, so its error code arrives before this gives up.
+    private static readonly TimeSpan AiServiceTimeout = TimeSpan.FromSeconds(640);
 
     public string Id => "copilot";
 
@@ -40,6 +40,15 @@ public sealed class CopilotModule : IModule
         services.AddScoped<IAiSettingsReadModel, AiSettingsReadModel>();
         services.AddScoped<IAiAuditWriter, AiAuditWriter>();
         services.AddScoped<AiCallRunner>();
+        services.AddScoped<AiJobProcessor>();
+        var jobs = AiJobOptions.From(configuration);
+        services.AddSingleton(jobs);
+        services.AddSingleton<IAiJobStore, RedisAiJobStore>();
+        if (jobs.RunWorker)
+        {
+            services.AddHostedService<AiJobWorker>();
+        }
+
         services.AddHttpClient<IAiClient, AiServiceClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? DefaultAiServiceUrl);

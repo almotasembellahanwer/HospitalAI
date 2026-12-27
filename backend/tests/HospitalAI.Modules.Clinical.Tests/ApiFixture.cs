@@ -17,6 +17,7 @@ public sealed class ClinicalHostFactory(string connectionString) : WebApplicatio
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("AiJobs:RunWorker", "false");
         builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
         builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now)));

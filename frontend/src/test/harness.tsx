@@ -14,11 +14,49 @@ type Handler = (body: unknown) => Response | Promise<Response>
 export type Backend = {
   session: Me | null
   routes: Record<string, Handler>
-  calls: { method: string; path: string; body: unknown }[]
+  calls: { method: string; path: string; body: unknown; headers?: Record<string, string> }[]
+  jobs: Record<string, FakeJob>
+}
+
+export type FakeJobState = { status: string; position?: number; result?: unknown; errorCode?: string }
+export type FakeJob = { states: FakeJobState[]; refused?: boolean }
+
+function stubEventSource(backend: Backend) {
+  class FakeEventSource {
+    static readonly CLOSED = 2
+    readyState = 1
+    onmessage: ((event: { data: string }) => void) | null = null
+    onerror: (() => void) | null = null
+
+    constructor(url: string) {
+      const job = backend.jobs[url.split('/').at(-2)!]
+      setTimeout(() => {
+        if (job.refused) {
+          this.readyState = FakeEventSource.CLOSED
+          this.onerror?.()
+          return
+        }
+        for (const state of job.states) this.onmessage?.({ data: JSON.stringify(state) })
+      })
+    }
+
+    close() {
+      this.readyState = FakeEventSource.CLOSED
+    }
+  }
+  vi.stubGlobal('EventSource', FakeEventSource)
+}
+
+export function acceptJob(backend: Backend, id: string, ...states: FakeJobState[]): Handler {
+  return () => {
+    backend.jobs[id] = { states }
+    return Response.json({ jobId: id }, { status: 202 })
+  }
 }
 
 export function createBackend(session: Me | null): Backend {
-  const backend: Backend = { session, routes: {}, calls: [] }
+  const backend: Backend = { session, routes: {}, calls: [], jobs: {} }
+  stubEventSource(backend)
   backend.routes['GET /api/auth/me'] = () =>
     backend.session ? Response.json(backend.session) : Response.json({ title: 'Unauthorized' }, { status: 401 })
   backend.routes['POST /api/auth/logout'] = () => {
@@ -35,7 +73,7 @@ export function createBackend(session: Me | null): Backend {
     vi.fn(async (url: string, init: RequestInit) => {
       const method = init.method ?? 'GET'
       const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
-      backend.calls.push({ method, path: url, body })
+      backend.calls.push({ method, path: url, body, headers: init.headers as Record<string, string> | undefined })
       const handler = backend.routes[`${method} ${url}`]
       if (!handler) throw new Error(`unmocked ${method} ${url}`)
       return handler(body)

@@ -70,6 +70,7 @@
     "regenerate": "Regenerate",
     "retry": "Try again",
     "unavailable": "AI unavailable. Try again later.",
+    "queued": "Waiting for the AI. Place in the queue: {{position}}",
     "draft": "Draft with AI",
     "drafting": "Drafting the note. This can take a minute or two...",
     "badge": "AI draft",

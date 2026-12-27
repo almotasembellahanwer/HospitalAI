@@ -15,6 +15,7 @@ public sealed class PatientsHostFactory(string connectionString, string environm
     {
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("AiJobs:RunWorker", "false");
         builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
         builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new FixedTimeProvider(Now)));

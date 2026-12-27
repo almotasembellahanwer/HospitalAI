@@ -1,4 +1,4 @@
-import { api } from '@/lib/api'
+import { runAiJob, type OnAiJobProgress } from './aiJobs'
 
 /** `summary` is null when the patient has no signed visits. */
 export type PatientSummary = { summary: string | null; visitsUsed: number; model: string | null }
@@ -14,6 +14,8 @@ export type SoapDraft = {
 export const patientSummaryKey = (patientId: string) => ['patient-summary', patientId] as const
 
 export const copilotApi = {
-  summarize: (patientId: string) => api.post<PatientSummary>(`/patients/${patientId}/ai/summary`),
-  draftSoap: (visitId: string) => api.post<SoapDraft>(`/visits/${visitId}/ai/soap-draft`),
+  summarize: (patientId: string, onProgress?: OnAiJobProgress) =>
+    runAiJob<PatientSummary>(`/patients/${patientId}/ai/summary`, onProgress),
+  draftSoap: (visitId: string, onProgress?: OnAiJobProgress) =>
+    runAiJob<SoapDraft>(`/visits/${visitId}/ai/soap-draft`, onProgress),
 }

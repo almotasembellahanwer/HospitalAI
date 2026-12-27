@@ -60,6 +60,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | LLM | Local, through Unsloth's `llama-server` (default, model `unsloth/Qwen3.5-4B-GGUF`) or Ollama. Claude provider deferred. |
 | Frontend | React 19 + TypeScript, Vite, React Router, TanStack Query, Tailwind CSS (logical properties for RTL) + shadcn/ui, react-i18next (English + Arabic, RTL) |
 | Database | PostgreSQL 17 (Docker) |
+| Job queue | Redis 8 (Docker), StackExchange.Redis |
 | Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters, shared Data Protection keys), Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
 | Tests | xUnit + WebApplicationFactory + Testcontainers, NetArchTest (architecture rules); pytest + respx; Vitest + Testing Library; Playwright (1 E2E) |
 
@@ -86,8 +87,10 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | `GET /api/patients?search=&page=` · `GET /api/patients/{id}` · `POST /api/patients` · `PUT /api/patients/{id}` | Doctor | Patients |
 | `GET /api/appointments?date=&doctorId=` · `POST /api/appointments` · `PATCH /api/appointments/{id}/status` | Doctor | Appointments |
 | `GET /api/patients/{id}/visits` · `GET /api/visits/{id}` · `POST /api/visits` · `PUT /api/visits/{id}` · `POST /api/visits/{id}/sign` | Doctor | Visit notes. Signed notes return `409` on edit. `PUT` and `sign` carry the `version` the doctor last read; a stale one returns `409`. |
-| `POST /api/patients/{id}/ai/summary` | Doctor | History summary: `{ summary, visitsUsed, model }`. With no signed visits, `summary` is `null`, `visitsUsed` is 0, and no AI call is made; the UI shows the translated "No prior visits". |
-| `POST /api/visits/{id}/ai/soap-draft` | Doctor | Fills S/O/A/P fields from RawNotes. **The draft is returned, not saved.** |
+| `POST /api/patients/{id}/ai/summary` | Doctor | Queues a history summary: `202 { jobId }`. The job's result is `{ summary, visitsUsed, model }`. With no signed visits, `summary` is `null`, `visitsUsed` is 0, and no AI call is made; the UI shows the translated "No prior visits". |
+| `POST /api/visits/{id}/ai/soap-draft` | Doctor | Queues a draft from RawNotes: `202 { jobId }`. The job's result is the S/O/A/P fields. **The draft is returned, not saved.** |
+| `GET /api/ai/jobs/{id}` | Doctor (own jobs) | `{ id, operation, status, position, result, errorCode }`. Status is `Queued`, `Running`, `Completed` or `Failed`. Unknown, expired or another doctor's job: 404. |
+| `GET /api/ai/jobs/{id}/events` | Doctor (own jobs) | The same object as server-sent events, on every change and at least every 15 seconds. The stream ends when the job finishes. |
 | `GET /api/admin/ai/providers` · `GET /api/admin/ai/settings` · `PUT /api/admin/ai/settings` | Admin | Model selection. PUT rejects models not in the provider list. |
 | `GET /api/admin/users` · `POST /api/admin/users` · `PATCH /api/admin/users/{id}` | Admin | Users |
 
@@ -114,13 +117,13 @@ POST /v1/notes/soap-draft
 
 - .NET sends **no direct identifiers** (no name, MRN, phone, or exact date of birth). It sends age and clinical fields only.
 - SOAP output is constrained by a JSON schema (`response_format` for Unsloth, `format` for Ollama) and is validated with Pydantic. On invalid output it retries once, then returns `502 {code: "invalid_model_output"}`.
-- An unknown provider or model returns `400`. If the provider is unreachable, it returns `503`. The .NET-side timeout is 170s, above the AI service's 160s request timeout and 150s provider timeout (the spike measured up to 105s).
+- An unknown provider or model returns `400`. If the provider is unreachable, it returns `503`. The .NET-side timeout is 640s, above the AI service's 620s request timeout and 600s provider timeout. Calls run as background jobs, so no browser request waits for them.
 
 ## Commands
 
 ```bash
 # Infrastructure
-docker compose up -d                          # PostgreSQL on :5432
+docker compose up -d                          # PostgreSQL on :5432, Redis on :6379
 llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M --alias unsloth/Qwen3.5-4B-GGUF --no-mmproj --port 8081 -c 8192 -np 1
 
 # Backend (backend/)
@@ -299,7 +302,7 @@ class LLMProvider(Protocol):
 
 Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 
-1. **AI flow:** visit notes with signing, SOAP drafts, history summaries, model switching, audit log. AI calls are synchronous in this step.
+1. **AI flow:** visit notes with signing, SOAP drafts, history summaries, model switching, audit log. AI calls were synchronous in this step.
 2. **Concurrency:** AI calls become background jobs on a Redis queue, with a cap on parallel jobs, idempotency keys, and live progress.
 3. **Caching:** AI summaries (invalidated when a note is signed) and the per-request user lookup.
 4. **Rate limiting:** per-user limits shared through Redis, stricter for AI and login.
@@ -341,4 +344,10 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - `AiDrafted` and `AiModel` are set when a save says the text came from an AI draft, and they stay set through later edits.
 - Raw notes and SOAP text are free text. The API never adds identifiers to an AI request, but it doesn't redact a name that a doctor types into a note.
 - The context window is 8,192 tokens (`OLLAMA_NUM_CTX` for Ollama, `-c 8192` on the Unsloth server), because the default can silently cut long notes and histories.
+- AI jobs live in Redis. A waiting job holds only ids and is checked again when it runs. A result holds clinical text and expires 15 minutes after the job ends; an unfinished job expires after an hour. Redis doesn't write to disk, so a Redis restart loses the jobs and the doctor starts again.
+- `AiJobs:MaxParallel` (default 1, matching the model server's one slot) is the limit across all API instances, not per instance.
+- A worker holds a job for 60 seconds at a time and keeps renewing. If it dies, the job goes back to the front of the queue; after two lost workers it fails. A worker that shuts down normally puts its job back without using an attempt.
+- `Idempotency-Key` (optional, up to 100 characters) is scoped to the user: repeating a request with the same key returns the same job, and using the key for something else returns 409 `ai_jobs.key_reused`.
+- Every failure of the AI itself appears as `errorCode: ai_unavailable` on the job. With Redis down, the AI endpoints return 503 `ai_unavailable` and everything else keeps working.
+- Closing the page doesn't stop a job.
 - Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

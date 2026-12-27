@@ -50,12 +50,14 @@ public sealed class StubAiService : HttpMessageHandler
     }
 }
 
-public sealed class CopilotHostFactory(string connectionString, StubAiService ai) : WebApplicationFactory<Program>
+public sealed class CopilotHostFactory(string connectionString, string redis, StubAiService ai) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("ConnectionStrings:Redis", redis);
+        builder.UseSetting("AiJobs:PollInterval", "00:00:00.050");
         builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
         builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");
         builder.UseSetting("AiService:ApiKey", "test-key");
@@ -70,6 +72,7 @@ public sealed class CopilotHostFactory(string connectionString, StubAiService ai
 public sealed class CopilotFixture : IAsyncLifetime
 {
     private readonly PostgresFixture _postgres = new();
+    private readonly RedisFixture _redis = new();
 
     public StubAiService Ai { get; } = new();
     public CopilotHostFactory Factory { get; private set; } = null!;
@@ -79,8 +82,8 @@ public sealed class CopilotFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await _postgres.InitializeAsync();
-        Factory = new CopilotHostFactory(await _postgres.CreateDatabaseAsync(), Ai);
+        await Task.WhenAll(_postgres.InitializeAsync().AsTask(), _redis.InitializeAsync().AsTask());
+        Factory = new CopilotHostFactory(await _postgres.CreateDatabaseAsync(), _redis.ConnectionString, Ai);
         Anonymous = Factory.CreateClient();
         Doctor = await LoggedIn("doctor@hospital.local", "Doctor-Pass-1!");
         Admin = await LoggedIn("admin@hospital.local", "Admin-Pass-1!");
@@ -93,6 +96,7 @@ public sealed class CopilotFixture : IAsyncLifetime
         Anonymous.Dispose();
         await Factory.DisposeAsync();
         Ai.Dispose();
+        await _redis.DisposeAsync();
         await _postgres.DisposeAsync();
     }
 

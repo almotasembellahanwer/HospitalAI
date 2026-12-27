@@ -16,6 +16,7 @@ public sealed class HostTests(PostgresFixture postgres) : IClassFixture<Postgres
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Default", connectionString);
+            builder.UseSetting("AiJobs:RunWorker", "false");
             builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
             builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");
         });

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/useAuth'
+import type { AiJobProgress } from '@/features/copilot/aiJobs'
+import { AiJobStatus } from '@/features/copilot/AiJobStatus'
 import { copilotApi, patientSummaryKey } from '@/features/copilot/copilotApi'
 import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errorMessage'
@@ -54,6 +56,7 @@ function VisitEditor({ visit, canEdit, onReload }: EditorProps) {
   const [saved, setSaved] = useState(visit)
   const [text, setText] = useState<VisitText>(() => textOf(visit))
   const [draftModel, setDraftModel] = useState<string | null>(null)
+  const [progress, setProgress] = useState<AiJobProgress | null>(null)
 
   const readOnly = !canEdit || saved.status === 'Signed'
   const dirty = draftModel !== null || textFields.some((field) => text[field] !== saved[field])
@@ -75,8 +78,9 @@ function VisitEditor({ visit, canEdit, onReload }: EditorProps) {
 
   const draft = useMutation({
     mutationFn: async () => {
+      setProgress(null)
       await saveIfDirty()
-      return copilotApi.draftSoap(saved.id)
+      return copilotApi.draftSoap(saved.id, setProgress)
     },
     onSuccess: ({ model, ...soap }) => {
       setText((current) => ({ ...current, ...soap }))
@@ -147,7 +151,7 @@ function VisitEditor({ visit, canEdit, onReload }: EditorProps) {
         ))}
       </fieldset>
 
-      {draft.isPending && <p role="status">{t('copilot.drafting')}</p>}
+      {draft.isPending && <AiJobStatus progress={progress} runningText={t('copilot.drafting')} />}
       {error && (
         <div role="alert" className="flex items-center gap-3">
           <span>{conflict ? t('visits.conflict') : errorMessage(t, error)}</span>

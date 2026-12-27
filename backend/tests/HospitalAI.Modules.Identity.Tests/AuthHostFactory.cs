@@ -13,6 +13,7 @@ public sealed class AuthHostFactory(string connectionString, MutableTimeProvider
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("AiJobs:RunWorker", "false");
         builder.UseSetting("Seed:AdminPassword", AuthTests.AdminPassword);
         builder.UseSetting("Seed:DoctorPassword", AuthTests.DoctorPassword);
         builder.ConfigureTestServices(services =>

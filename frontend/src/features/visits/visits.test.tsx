@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUnauthenticatedHandler } from '@/lib/api'
 import { initI18n, setLanguage } from '@/lib/i18n'
-import { createBackend, doctor, renderApp } from '@/test/harness'
+import { acceptJob, createBackend, doctor, renderApp } from '@/test/harness'
 import type { Visit } from './visitsApi'
 
 const patient = {
@@ -46,8 +46,10 @@ function visitBackend(overrides: Partial<Visit> = {}) {
     Response.json({ items: [patient], page: 1, pageSize: 20, total: 1 })
   backend.routes['GET /api/patients/p1'] = () => Response.json(patient)
   backend.routes['GET /api/patients/p1/visits'] = () => Response.json([visit])
-  backend.routes['POST /api/patients/p1/ai/summary'] = () =>
-    Response.json({ summary: 'Known hypertension.', visitsUsed: 3, model: 'qwen2.5:7b' })
+  backend.routes['POST /api/patients/p1/ai/summary'] = acceptJob(backend, 'summary-job', {
+    status: 'Completed',
+    result: { summary: 'Known hypertension.', visitsUsed: 3, model: 'qwen2.5:7b' },
+  })
   backend.routes['POST /api/visits'] = () => Response.json({ id: 'v1' }, { status: 201 })
   backend.routes['GET /api/visits/v1'] = () => Response.json(visit)
   backend.routes['PUT /api/visits/v1'] = (body) => {
@@ -60,7 +62,10 @@ function visitBackend(overrides: Partial<Visit> = {}) {
     visit = { ...visit, status: 'Signed', version: visit.version + 1 }
     return noContent()
   }
-  backend.routes['POST /api/visits/v1/ai/soap-draft'] = () => Response.json(draft)
+  backend.routes['POST /api/visits/v1/ai/soap-draft'] = acceptJob(backend, 'draft-job', {
+    status: 'Completed',
+    result: draft,
+  })
   const calls = (method: string, path: string) => backend.calls.filter((c) => c.method === method && c.path === path)
   return { backend, calls }
 }
@@ -100,7 +105,10 @@ describe('patient page', () => {
 
   it('says when there are no prior visits', async () => {
     const { backend } = visitBackend()
-    backend.routes['POST /api/patients/p1/ai/summary'] = () => Response.json({ summary: null, visitsUsed: 0, model: null })
+    backend.routes['POST /api/patients/p1/ai/summary'] = acceptJob(backend, 'summary-job', {
+      status: 'Completed',
+      result: { summary: null, visitsUsed: 0, model: null },
+    })
     renderApp('/patients/p1')
     expect(await screen.findByText('No prior visits.')).toBeTruthy()
   })
@@ -212,5 +220,80 @@ describe('visit editor', () => {
     renderApp('/visits/v1')
     expect((await screen.findByLabelText<HTMLTextAreaElement>('Raw notes')).readOnly).toBe(true)
     expect(screen.queryByRole('button', { name: 'Sign' })).toBeNull()
+  })
+})
+
+describe('AI jobs', () => {
+  const draftRoute = 'POST /api/visits/v1/ai/soap-draft'
+
+  async function startDraft() {
+    renderApp('/visits/v1')
+    await screen.findByLabelText('Raw notes')
+    click('Draft with AI')
+  }
+
+  it('shows the place in the queue, then that the note is being drafted', async () => {
+    const { backend } = visitBackend()
+    backend.routes[draftRoute] = acceptJob(backend, 'job', { status: 'Queued', position: 2 })
+    await startDraft()
+    expect(await screen.findByText('Waiting for the AI. Place in the queue: 2')).toBeTruthy()
+    cleanup()
+
+    backend.routes[draftRoute] = acceptJob(backend, 'job', { status: 'Queued', position: 1 }, { status: 'Running' })
+    await startDraft()
+    expect(await screen.findByText(/^Drafting the note/)).toBeTruthy()
+  })
+
+  it('reports a job that failed', async () => {
+    const { backend } = visitBackend()
+    backend.routes[draftRoute] = acceptJob(backend, 'job', { status: 'Failed', errorCode: 'ai_unavailable' })
+    await startDraft()
+    expect((await screen.findByRole('alert')).textContent).toBe('AI unavailable. Try again later.')
+  })
+
+  it('offers a reload when the visit was signed elsewhere while the draft waited', async () => {
+    const { backend } = visitBackend()
+    backend.routes[draftRoute] = acceptJob(backend, 'job', { status: 'Failed', errorCode: 'visits.already_signed' })
+    await startDraft()
+    expect(await screen.findByText('This note changed in another window.')).toBeTruthy()
+  })
+
+  it('repeats a request lost on the network with the same key', async () => {
+    const { backend, calls } = visitBackend()
+    const working = backend.routes[draftRoute]
+    backend.routes[draftRoute] = () => {
+      backend.routes[draftRoute] = working
+      throw new TypeError('network')
+    }
+    await startDraft()
+    await waitFor(() => expect(field('Plan').value).toBe('AI P'))
+    const keys = calls('POST', '/api/visits/v1/ai/soap-draft').map((c) => c.headers?.['Idempotency-Key'])
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('reads the job directly when live updates are refused', async () => {
+    const { backend } = visitBackend()
+    backend.routes[draftRoute] = () => {
+      backend.jobs.job = { states: [], refused: true }
+      return Response.json({ jobId: 'job' }, { status: 202 })
+    }
+    backend.routes['GET /api/ai/jobs/job'] = () => Response.json({ status: 'Completed', result: draft })
+    await startDraft()
+    await waitFor(() => expect(field('Plan').value).toBe('AI P'))
+  })
+
+  it('reports a job that no longer exists', async () => {
+    const { backend } = visitBackend()
+    backend.routes[draftRoute] = () => {
+      backend.jobs.job = { states: [], refused: true }
+      return Response.json({ jobId: 'job' }, { status: 202 })
+    }
+    backend.routes['GET /api/ai/jobs/job'] = () =>
+      Response.json({ title: 'Not Found', code: 'ai_jobs.not_found' }, { status: 404 })
+    await startDraft()
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(button('Draft with AI').disabled).toBe(false)
   })
 })

@@ -15,6 +15,7 @@ public sealed class IdentityHostFactory(
     {
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("AiJobs:RunWorker", "false");
         if (adminPassword is not null)
         {
             builder.UseSetting("Seed:AdminPassword", adminPassword);

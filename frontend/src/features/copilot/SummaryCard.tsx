@@ -1,17 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/useAuth'
 import { errorMessage } from '@/lib/errorMessage'
+import type { AiJobProgress } from './aiJobs'
+import { AiJobStatus } from './AiJobStatus'
 import { copilotApi, patientSummaryKey } from './copilotApi'
 
 export function SummaryCard({ patientId }: { patientId: string }) {
   const { t } = useTranslation()
   // The server writes the summary in the saved language, so the summary is cached per language.
   const language = useMe().data?.preferredLanguage
+  const [progress, setProgress] = useState<AiJobProgress | null>(null)
   const summary = useQuery({
     queryKey: [...patientSummaryKey(patientId), language],
-    queryFn: () => copilotApi.summarize(patientId),
+    queryFn: () => {
+      setProgress(null)
+      return copilotApi.summarize(patientId, setProgress)
+    },
     enabled: language !== undefined,
     // A summary takes the model up to minutes, so it is only made again on request or after signing a visit.
     staleTime: Infinity,
@@ -27,7 +34,7 @@ export function SummaryCard({ patientId }: { patientId: string }) {
           {summary.isError ? t('copilot.retry') : t('copilot.regenerate')}
         </Button>
       </div>
-      {summary.isFetching && <p role="status">{t('copilot.summarizing')}</p>}
+      {summary.isFetching && <AiJobStatus progress={progress} runningText={t('copilot.summarizing')} />}
       {!summary.isFetching && summary.isError && <p role="alert">{errorMessage(t, summary.error)}</p>}
       {!summary.isFetching && summary.data?.summary === null && <p>{t('copilot.noVisits')}</p>}
       {!summary.isFetching && !summary.isError && summary.data?.summary && (

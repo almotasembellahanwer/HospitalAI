@@ -1,0 +1,55 @@
+using System.Text.Json;
+using HospitalAI.Modules.Copilot.Domain;
+using HospitalAI.Shared.Kernel;
+
+namespace HospitalAI.Modules.Copilot.Application;
+
+public enum AiJobStatus
+{
+    Queued,
+    Running,
+    Completed,
+    Failed,
+}
+
+public sealed record AiJobRequest(Guid UserId, AiOperation Operation, Guid TargetId);
+
+public sealed record AiJobLease(Guid JobId, AiJobRequest Request, int Attempt);
+
+public sealed record AiJobState(
+    Guid JobId, AiJobRequest Request, AiJobStatus Status, int? Position, string? ResultJson, string? ErrorCode);
+
+public interface IAiJobStore
+{
+    Task<Result<Guid>> EnqueueAsync(AiJobRequest request, string? idempotencyKey);
+
+    Task<Result<AiJobState>> GetAsync(Guid jobId);
+
+    Task<AiJobLease?> ClaimAsync();
+
+    Task<bool> RenewAsync(AiJobLease lease);
+
+    Task<bool> CompleteAsync(AiJobLease lease, string resultJson);
+
+    Task<bool> FailAsync(AiJobLease lease, string errorCode);
+
+    Task<bool> ReleaseAsync(AiJobLease lease);
+}
+
+public sealed class AiJobProcessor(
+    IQueryHandler<GenerateSoapDraftQuery, SoapDraftDto> draftSoap,
+    IQueryHandler<GeneratePatientSummaryQuery, PatientSummaryDto> summarize)
+{
+    public async Task<Result<string>> RunAsync(AiJobRequest request, CancellationToken cancellationToken) =>
+        request.Operation switch
+        {
+            AiOperation.SoapDraft => ToJson(await draftSoap.Handle(
+                new GenerateSoapDraftQuery(request.TargetId, request.UserId), cancellationToken)),
+            AiOperation.Summary => ToJson(await summarize.Handle(
+                new GeneratePatientSummaryQuery(request.TargetId, request.UserId), cancellationToken)),
+            _ => throw new InvalidOperationException($"Unknown AI operation {request.Operation}."),
+        };
+
+    private static Result<string> ToJson<T>(Result<T> result) =>
+        result.IsSuccess ? JsonSerializer.Serialize(result.Value, JsonSerializerOptions.Web) : result.Error!;
+}

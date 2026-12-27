@@ -5,7 +5,7 @@ A hospital management system with an AI doctor copilot. A doctor gets an AI summ
 > Status: V1 under construction. See [SPEC.md](SPEC.md) and [tasks/plan.md](tasks/plan.md).
 
 ## Stack
-- **Backend:** .NET 10 modular monolith (Clean Architecture per module, CQRS in code), PostgreSQL
+- **Backend:** .NET 10 modular monolith (Clean Architecture per module, CQRS in code), PostgreSQL, Redis for background AI jobs
 - **AI service:** Python + FastAPI, local LLM from Unsloth (Qwen3.5 4B) or Ollama, swappable at runtime
 - **Frontend:** React 19 + TypeScript, Tailwind, shadcn/ui, English/Arabic (RTL)
 
@@ -14,7 +14,7 @@ You need Docker, the .NET 10 SDK, `uv`, Node.js, and [Unsloth Studio](https://un
 
 ```bash
 cp .env.example .env   # then edit the values
-docker compose up -d   # PostgreSQL
+docker compose up -d   # PostgreSQL and Redis
 
 # Once: secrets for the API (use the Postgres password from .env and any long random AI key)
 cd backend/src/Bootstrapper/HospitalAI.Host
@@ -39,6 +39,6 @@ To use Ollama instead, install a model there and select it with `PUT /api/admin/
 
 In PowerShell, set the key first with `$env:API_KEY="<ai key>"`. Open http://localhost:5173 and sign in as `doctor@hospital.local`. The first start adds four synthetic patients.
 
-Backend tests start PostgreSQL in Docker. To use a server you already have, set `HOSPITALAI_TEST_POSTGRES` to its connection string.
+Backend tests start PostgreSQL and Redis in Docker. To use a PostgreSQL server you already have, set `HOSPITALAI_TEST_POSTGRES` to its connection string.
 
 All data is synthetic. Do not use with real patient information.

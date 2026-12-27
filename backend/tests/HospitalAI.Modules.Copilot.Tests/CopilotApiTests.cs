@@ -25,10 +25,8 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         var patientId = await CreatePatientAsync();
         var visitId = await CreateVisitAsync(patientId, "cough 3 days");
 
-        var response = await DraftAsync(visitId);
+        var draft = await ResultAsync<Draft>(DraftAsync(visitId));
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var draft = await response.Content.ReadFromJsonAsync<Draft>(Ct);
         Assert.Equal(new Draft("S", "O", "A", "P", "unsloth/Qwen3.5-4B-GGUF"), draft);
         var visit = await GetVisitAsync(visitId);
         Assert.Equal(string.Empty, visit.GetProperty("subjective").GetString());
@@ -48,8 +46,8 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         var visitId = await CreateVisitAsync(patientId, "cough 3 days");
         var mrn = (await _api.Doctor.GetFromJsonAsync<JsonElement>(Url($"/api/patients/{patientId}"), Ct)).GetProperty("mrn").GetString()!;
 
-        await DraftAsync(visitId);
-        await SummaryAsync(patientId);
+        await FinishedAsync(DraftAsync(visitId));
+        await FinishedAsync(SummaryAsync(patientId));
 
         Assert.Equal(["/v1/notes/soap-draft", "/v1/summaries/patient-history"], _api.Ai.Sent.Select(r => r.Path));
         foreach (var request in _api.Ai.Sent)
@@ -81,14 +79,14 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         await SetLanguageAsync("ar");
         try
         {
-            await DraftAsync(visitId);
+            await FinishedAsync(DraftAsync(visitId));
         }
         finally
         {
             await SetLanguageAsync("en");
         }
 
-        await DraftAsync(visitId);
+        await FinishedAsync(DraftAsync(visitId));
 
         Assert.Contains("\"language\":\"ar\"", _api.Ai.Sent[0].Body, StringComparison.Ordinal);
         Assert.Contains("\"language\":\"en\"", _api.Ai.Sent[1].Body, StringComparison.Ordinal);
@@ -100,10 +98,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         var patientId = await CreatePatientAsync();
         await CreateVisitAsync(patientId, "a draft does not count");
 
-        var response = await SummaryAsync(patientId);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(new Summary(null, 0, null), await response.Content.ReadFromJsonAsync<Summary>(Ct));
+        Assert.Equal(new Summary(null, 0, null), await ResultAsync<Summary>(SummaryAsync(patientId)));
         Assert.Empty(_api.Ai.Sent);
         Assert.Empty(await AuditAsync(patientId));
     }
@@ -114,7 +109,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         var patientId = await CreatePatientAsync();
         await SignVisitAsync(patientId);
 
-        var summary = await (await SummaryAsync(patientId)).Content.ReadFromJsonAsync<Summary>(Ct);
+        var summary = await ResultAsync<Summary>(SummaryAsync(patientId));
 
         Assert.Equal(new Summary("Known asthma.", 1, "unsloth/Qwen3.5-4B-GGUF"), summary);
         Assert.Equal(AiOperation.Summary, Assert.Single(await AuditAsync(patientId)).Operation);
@@ -133,7 +128,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
 
     [Theory]
     [MemberData(nameof(Failures))]
-    public async Task Any_ai_failure_is_503_ai_unavailable_and_audited_with_its_reason(string failure, string auditedCode)
+    public async Task Any_ai_failure_fails_the_job_and_is_audited_with_its_reason(string failure, string auditedCode)
     {
         var patientId = await CreatePatientAsync();
         var visitId = await CreateVisitAsync(patientId, "raw");
@@ -148,42 +143,14 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
             _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)),
         };
 
-        var response = await DraftAsync(visitId);
+        var job = await FinishedAsync(DraftAsync(visitId));
 
-        await AssertProblemAsync(response, HttpStatusCode.ServiceUnavailable, "ai_unavailable");
+        Assert.Equal(("Failed", "ai_unavailable"), (job.Status, job.ErrorCode));
+        Assert.Null(job.Result);
         var audit = Assert.Single(await AuditAsync(patientId));
         Assert.False(audit.Success);
         Assert.Equal(auditedCode, audit.ErrorCode);
         Assert.Equal(HttpStatusCode.OK, (await _api.Doctor.GetAsync(Url($"/api/visits/{visitId}"), Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task A_call_the_doctor_abandons_is_still_audited()
-    {
-        var patientId = await CreatePatientAsync();
-        var visitId = await CreateVisitAsync(patientId, "raw");
-        var started = new TaskCompletionSource();
-        _api.Ai.Override = async token =>
-        {
-            started.SetResult();
-            await Task.Delay(Timeout.Infinite, token);
-            return new HttpResponseMessage();
-        };
-        using var abort = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-
-        var call = _api.Doctor.PostAsync(Url($"/api/visits/{visitId}/ai/soap-draft"), null, abort.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
-        await abort.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
-
-        var audits = await AuditAsync(patientId);
-        for (var i = 0; i < 50 && audits.Count == 0; i++)
-        {
-            await Task.Delay(100, Ct);
-            audits = await AuditAsync(patientId);
-        }
-
-        Assert.Equal("cancelled", Assert.Single(audits).ErrorCode);
     }
 
     [Fact]
@@ -207,7 +174,7 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         Assert.Equal(HttpStatusCode.NoContent, (await PutSettingsAsync("ollama", "other:1b")).StatusCode);
         try
         {
-            await DraftAsync(visitId);
+            await FinishedAsync(DraftAsync(visitId));
             var settings = await _api.Admin.GetFromJsonAsync<JsonElement>(Url("/api/admin/ai/settings"), Ct);
             Assert.Equal("other:1b", settings.GetProperty("model").GetString());
             Assert.NotEqual(JsonValueKind.Null, settings.GetProperty("updatedById").ValueKind);
@@ -251,6 +218,8 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         var id = Guid.NewGuid();
         foreach (var (client, expected) in new[] { (_api.Anonymous, HttpStatusCode.Unauthorized), (_api.Admin, HttpStatusCode.Forbidden) })
         {
+            Assert.Equal(expected, (await client.GetAsync(Url($"/api/ai/jobs/{id}"), Ct)).StatusCode);
+            Assert.Equal(expected, (await client.GetAsync(Url($"/api/ai/jobs/{id}/events"), Ct)).StatusCode);
             Assert.Equal(expected, (await client.PostAsync(Url($"/api/visits/{id}/ai/soap-draft"), null, Ct)).StatusCode);
             Assert.Equal(expected, (await client.PostAsync(Url($"/api/patients/{id}/ai/summary"), null, Ct)).StatusCode);
         }
@@ -300,6 +269,15 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
 
     private Task<HttpResponseMessage> SummaryAsync(Guid patientId) =>
         _api.Doctor.PostAsync(Url($"/api/patients/{patientId}/ai/summary"), null, Ct);
+
+    private Task<JobView> FinishedAsync(Task<HttpResponseMessage> accepted) => JobClient.FinishedAsync(_api.Doctor, accepted, Ct);
+
+    private async Task<T?> ResultAsync<T>(Task<HttpResponseMessage> accepted)
+    {
+        var job = await FinishedAsync(accepted);
+        Assert.Equal("Completed", job.Status);
+        return job.Result!.Value.Deserialize<T>(JsonSerializerOptions.Web);
+    }
 
     private Task<HttpResponseMessage> PutSettingsAsync(string? provider, string? model) =>
         _api.Admin.PutAsJsonAsync(Url("/api/admin/ai/settings"), new { provider, model }, Ct);
