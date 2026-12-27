@@ -14,5 +14,7 @@ services:
     environment:
       DOCTOR_PASSWORD: ${SEED_DOCTOR_PASSWORD}
       USERS: ${LOAD_USERS:-50}
+      WARMUP_SECONDS: ${LOAD_WARMUP_SECONDS:-120}
+      MEASURED_SECONDS: ${LOAD_MEASURED_SECONDS:-30}
     volumes:
       - ./load-tests:/scripts:ro

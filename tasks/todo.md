@@ -221,4 +221,4 @@ This track comes before the remaining UI tasks above (T13, T14, T20, T24).
 - [x] **P3: Caching.** AI summaries (cleared on sign) and the per-request user lookup
 - [x] **P4: Rate limiting.** Per-user limits shared through Redis, stricter for AI and login
 - [x] **P5: Load balancing.** Dockerfiles, Nginx, several API instances, shared Data Protection keys
-- [ ] **P6: Reliability and proof.** Retries, circuit breaker, OpenTelemetry, CI, k6 load tests with recorded results
+- [x] **P6: Reliability and proof.** Retries, circuit breaker, OpenTelemetry, CI, k6 load tests with recorded results

@@ -366,4 +366,8 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - The Nginx access log leaves out query strings, because a patient search contains a name.
 - The gateway serves plain HTTP and listens only on this computer by default. HTTPS must be added before anyone else uses it.
 - On Docker Desktop, Nginx can see every outside client as one address, so they share the sign-in limit per address.
+- An AI call that can't connect or gets 503 is tried up to 3 times, about 1 and 2 seconds apart. Timeouts and invalid output are not repeated, because each try can hold the model for minutes.
+- When at least half of 5 or more recent tries in 2 minutes fail, the API copy stops calling the AI service for 30 seconds. Jobs it picks up in that time fail at once with `ai_unavailable` and are audited as `circuit_open`. Each copy decides for itself.
+- Traces and metrics are sent only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Traces contain ids, routes and SQL text without values, but no query strings, names, clinical text or prompts. A new kind of trace data needs a check for this.
+- The Grafana setup is for this computer only: it has no real sign-in and keeps no data after it is removed.
 - Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

@@ -2,15 +2,16 @@ import http from 'k6/http'
 import { check, fail } from 'k6'
 
 const base = 'http://gateway/api'
-const seconds = 30
+const warmup = Number(__ENV.WARMUP_SECONDS || 120)
+const seconds = Number(__ENV.MEASURED_SECONDS || 30)
 const users = Number(__ENV.USERS || 50)
 const patientsWanted = 200
 const json = { headers: { 'Content-Type': 'application/json' } }
 
 export const options = {
   scenarios: {
-    warmup: { executor: 'constant-vus', vus: users, duration: '10s', gracefulStop: '0s' },
-    measured: { executor: 'constant-vus', vus: users, duration: `${seconds}s`, startTime: '11s' },
+    warmup: { executor: 'constant-vus', vus: users, duration: `${warmup}s`, gracefulStop: '0s' },
+    measured: { executor: 'constant-vus', vus: users, duration: `${seconds}s`, startTime: `${warmup + 1}s` },
   },
   summaryTrendStats: ['med', 'p(95)', 'p(99)', 'max'],
   thresholds: {

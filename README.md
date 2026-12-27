@@ -48,7 +48,20 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 
 Open http://localhost:8088. Set `API_COPIES` in `.env` to change the number of API copies. This setup has its own database, separate from the development one. It uses plain HTTP, so it is reachable only from this computer; add HTTPS before opening it to others.
 
+### Monitoring
+Add `-f docker-compose.monitoring.yml` before `up` and open Grafana at http://localhost:3000 to see request traces and metrics. An AI request shows as one trace, from the click through the queue to the model.
+
+### Load test
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f load-tests/docker-compose.load.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f load-tests/docker-compose.load.yml run --rm k6
+```
+
+This adds up to 200 made-up patients to that database. On one laptop, three API copies handled about 1,400 requests per second, twice as many as one copy. See [the results](docs/load-tests.md).
+
 ## Tests
+GitHub runs all tests on every push, then starts the full Docker setup and signs in through Nginx.
+
 Backend tests start PostgreSQL and Redis in Docker. To use a PostgreSQL server you already have, set `HOSPITALAI_TEST_POSTGRES` to its connection string.
 
 All data is synthetic. Do not use with real patient information.
