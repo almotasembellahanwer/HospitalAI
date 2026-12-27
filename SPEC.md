@@ -1,6 +1,6 @@
 # Spec: HospitalAI — V1 (Phase 1: Doctor Copilot)
 
-Status: draft, awaiting approval
+Status: approved. Production scope added 2026-12-27 (see Production Scope and ADR-0003).
 Source intent: [docs/intent/hospital-ai-copilot.md](docs/intent/hospital-ai-copilot.md)
 
 ## Objective
@@ -38,7 +38,7 @@ React SPA ──cookie auth──▶ ASP.NET Core API ──X-Api-Key──▶ F
 | `identity` | Login, roles (Admin, Doctor), users, language preference | `identity` | — |
 | `patients` | Patient records | `patients` | — |
 | `clinical` | Appointments, visit notes, signing | `clinical` | patients |
-| `copilot` | AI settings, AI client, audit log, summary and SOAP use cases | `copilot` | patients, clinical |
+| `copilot` | AI settings, AI client, audit log, summary and SOAP use cases | `copilot` | identity, patients, clinical |
 | `ai-service` | Python: providers, prompts, generation | — | — |
 
 Build order: shared kernel + identity, with ai-service in parallel → patients → clinical → copilot.
@@ -60,6 +60,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | LLM | Ollama local. Default model `qwen2.5:7b`. Claude provider deferred. |
 | Frontend | React 19 + TypeScript, Vite, React Router, TanStack Query, Tailwind CSS (logical properties for RTL) + shadcn/ui, react-i18next (English + Arabic, RTL) |
 | Database | PostgreSQL 17 (Docker) |
+| Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters, shared Data Protection keys), Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
 | Tests | xUnit + WebApplicationFactory + Testcontainers, NetArchTest (architecture rules); pytest + respx; Vitest + Testing Library; Playwright (1 E2E) |
 
 ## Data Model
@@ -69,7 +70,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | identity · `User` | Email, FullName, Role (`Admin` \| `Doctor`), PreferredLanguage (`en` \| `ar`), IsActive |
 | patients · `Patient` | Id, Mrn (unique, generated), FirstName, LastName, DateOfBirth, Sex, Phone, Allergies, ChronicConditions, CreatedAt |
 | clinical · `Appointment` | Id, PatientId, DoctorId, ScheduledAt, Reason, Status (`Scheduled` \| `Completed` \| `Cancelled`) |
-| clinical · `VisitNote` | Id, PatientId, DoctorId, AppointmentId?, RawNotes, Subjective, Objective, Assessment, Plan, Status (`Draft` \| `Signed`), AiDrafted (bool), AiModel?, SignedAt? |
+| clinical · `VisitNote` | Id, PatientId, DoctorId, AppointmentId?, RawNotes, Subjective, Objective, Assessment, Plan, Status (`Draft` \| `Signed`), AiDrafted (bool), AiModel?, CreatedAt, SignedAt?, Version (`xmin`) |
 | copilot · `AiSettings` | Single row: Provider, Model, UpdatedById, UpdatedAt |
 | copilot · `AiAuditLog` | Id, UserId, PatientId, Operation (`Summary` \| `SoapDraft`), Provider, Model, LatencyMs, Success, ErrorCode?, CreatedAt. **No prompt or response content is stored.** |
 
@@ -84,8 +85,8 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` | any | Session and language preference |
 | `GET /api/patients?search=&page=` · `GET /api/patients/{id}` · `POST /api/patients` · `PUT /api/patients/{id}` | Doctor | Patients |
 | `GET /api/appointments?date=&doctorId=` · `POST /api/appointments` · `PATCH /api/appointments/{id}/status` | Doctor | Appointments |
-| `GET /api/patients/{id}/visits` · `POST /api/visits` · `PUT /api/visits/{id}` · `POST /api/visits/{id}/sign` | Doctor | Visit notes. Signed notes return `409` on edit. |
-| `POST /api/patients/{id}/ai/summary` | Doctor | History summary |
+| `GET /api/patients/{id}/visits` · `GET /api/visits/{id}` · `POST /api/visits` · `PUT /api/visits/{id}` · `POST /api/visits/{id}/sign` | Doctor | Visit notes. Signed notes return `409` on edit. `PUT` and `sign` carry the `version` the doctor last read; a stale one returns `409`. |
+| `POST /api/patients/{id}/ai/summary` | Doctor | History summary: `{ summary, visitsUsed, model }`. With no signed visits, `summary` is `null`, `visitsUsed` is 0, and no AI call is made; the UI shows the translated "No prior visits". |
 | `POST /api/visits/{id}/ai/soap-draft` | Doctor | Fills S/O/A/P fields from RawNotes. **The draft is returned, not saved.** |
 | `GET /api/admin/ai/providers` · `GET /api/admin/ai/settings` · `PUT /api/admin/ai/settings` | Admin | Model selection. PUT rejects models not in the provider list. |
 | `GET /api/admin/users` · `POST /api/admin/users` · `PATCH /api/admin/users/{id}` | Admin | Users |
@@ -102,7 +103,7 @@ POST /v1/summaries/patient-history
   req: { provider, model, language,                     // "en" | "ar": output language
          patient: { ageYears, sex, allergies, chronicConditions },
          visits: [{ date, assessment, plan }] }        // max 20 most recent signed visits
-  res: { summary: string, provider, model, latencyMs }
+  res: { summary: string, visitsUsed: int, provider, model, latencyMs }   // visitsUsed: how many fit the prompt budget, newest first
 
 POST /v1/notes/soap-draft
   req: { provider, model, language,
@@ -294,6 +295,16 @@ class LLMProvider(Protocol):
 10. **Module boundaries:** the architecture test suite passes, and fails if any module references another module's non-Contracts project.
 11. **Setup:** following the README on a clean clone gets to a seeded, logged-in demo with `docker compose up` plus three run commands.
 
+## Production Scope
+
+Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
+
+1. **AI flow:** visit notes with signing, SOAP drafts, history summaries, model switching, audit log. AI calls are synchronous in this step.
+2. **Concurrency:** AI calls become background jobs on a Redis queue, with a cap on parallel jobs, idempotency keys, and live progress.
+3. **Caching:** AI summaries (invalidated when a note is signed) and the per-request user lookup.
+4. **Rate limiting:** per-user limits shared through Redis, stricter for AI and login.
+5. **Load balancing:** Nginx in front of several API instances with shared Data Protection keys.
+6. **Reliability and proof:** retries, circuit breaker, OpenTelemetry, CI, and k6 load tests with recorded results.
 ## Out of Scope (Deferred)
 
 - Claude API provider: the interface is ready, but there's no API key yet.
@@ -302,9 +313,9 @@ class LLMProvider(Protocol):
 - Operations forecasting (beds, no-shows, staffing): needs historical data.
 - Chat over hospital data: needs a query-safety design.
 - Billing, pharmacy, labs, beds, staff scheduling, and a receptionist role: these are the full HMS core.
-- Streaming AI responses: a nice UX upgrade after V1.
-- Production deployment, multi-tenancy, HIPAA/GDPR certification, and real patient data.
-- Microservice extraction, a message broker, an outbox, and an API gateway: the module boundaries are designed for this, but none is needed while there's one deployable (see ADR-0001).
+- Multi-tenancy, HIPAA/GDPR certification, and real patient data.
+- Microservice extraction, an outbox, and an API gateway: the module boundaries are designed for this, but none is needed while there's one deployable (see ADR-0001).
+- For now: the appointments, user management, and admin AI settings screens. Model switching works through the API.
 - Separate read databases or projections: CQRS stays in code until a measured read-performance problem justifies them.
 
 ## Decisions
@@ -324,3 +335,10 @@ class LLMProvider(Protocol):
 - Appointment status: `Completed` and `Cancelled` are final; any further transition, including repeating the same status, returns 409. Completing does not require a visit note, and signing does not complete the appointment.
 - Visit notes: at most one per appointment (a second returns 409); notes can also exist without an appointment. Signing requires all four SOAP fields non-empty, sets `SignedAt`, and is final (no unsign or addendum in V1). Drafts use an optimistic concurrency token (`xmin`); a stale save returns 409.
 - No access auditing of patient records in V1; only the AI audit log exists.
+- Copilot use cases are query handlers, because they return data and change no clinical state. They write only the audit row, through `IAiAuditWriter`.
+- `Identity.Contracts` exposes `IIdentityModule.GetPreferredLanguageAsync`, so the copilot can ask for output in the user's language.
+- A SOAP draft needs saved, non-blank raw notes on the caller's own unsigned visit: blank returns 400, someone else's visit 403, a signed visit 409.
+- `AiDrafted` and `AiModel` are set when a save says the text came from an AI draft, and they stay set through later edits.
+- Raw notes and SOAP text are free text. The API never adds identifiers to an AI request, but it doesn't redact a name that a doctor types into a note.
+- The Ollama context window is set to 8,192 tokens, because the default can silently cut long notes and histories.
+- Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

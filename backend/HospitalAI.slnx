@@ -22,9 +22,25 @@
     <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Infrastructure/HospitalAI.Modules.Patients.Infrastructure.csproj" />
     <Project Path="src/Modules/Patients/HospitalAI.Modules.Patients.Presentation/HospitalAI.Modules.Patients.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Clinical/">
+    <Project Path="src/Modules/Clinical/HospitalAI.Modules.Clinical.Application/HospitalAI.Modules.Clinical.Application.csproj" />
+    <Project Path="src/Modules/Clinical/HospitalAI.Modules.Clinical.Contracts/HospitalAI.Modules.Clinical.Contracts.csproj" />
+    <Project Path="src/Modules/Clinical/HospitalAI.Modules.Clinical.Domain/HospitalAI.Modules.Clinical.Domain.csproj" />
+    <Project Path="src/Modules/Clinical/HospitalAI.Modules.Clinical.Infrastructure/HospitalAI.Modules.Clinical.Infrastructure.csproj" />
+    <Project Path="src/Modules/Clinical/HospitalAI.Modules.Clinical.Presentation/HospitalAI.Modules.Clinical.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Copilot/">
+    <Project Path="src/Modules/Copilot/HospitalAI.Modules.Copilot.Application/HospitalAI.Modules.Copilot.Application.csproj" />
+    <Project Path="src/Modules/Copilot/HospitalAI.Modules.Copilot.Contracts/HospitalAI.Modules.Copilot.Contracts.csproj" />
+    <Project Path="src/Modules/Copilot/HospitalAI.Modules.Copilot.Domain/HospitalAI.Modules.Copilot.Domain.csproj" />
+    <Project Path="src/Modules/Copilot/HospitalAI.Modules.Copilot.Infrastructure/HospitalAI.Modules.Copilot.Infrastructure.csproj" />
+    <Project Path="src/Modules/Copilot/HospitalAI.Modules.Copilot.Presentation/HospitalAI.Modules.Copilot.Presentation.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HospitalAI.ArchitectureTests/HospitalAI.ArchitectureTests.csproj" />
     <Project Path="tests/HospitalAI.Host.Tests/HospitalAI.Host.Tests.csproj" />
+    <Project Path="tests/HospitalAI.Modules.Clinical.Tests/HospitalAI.Modules.Clinical.Tests.csproj" />
+    <Project Path="tests/HospitalAI.Modules.Copilot.Tests/HospitalAI.Modules.Copilot.Tests.csproj" />
     <Project Path="tests/HospitalAI.Modules.Identity.Tests/HospitalAI.Modules.Identity.Tests.csproj" />
     <Project Path="tests/HospitalAI.Modules.Patients.Tests/HospitalAI.Modules.Patients.Tests.csproj" />
     <Project Path="tests/HospitalAI.Shared.Tests/HospitalAI.Shared.Tests.csproj" />

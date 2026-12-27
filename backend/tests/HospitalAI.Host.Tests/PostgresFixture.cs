@@ -3,21 +3,39 @@ using Testcontainers.PostgreSql;
 
 namespace HospitalAI.Host.Tests;
 
+/// <summary>Starts a Postgres container, or uses the server in HOSPITALAI_TEST_POSTGRES when Docker isn't available.</summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private static readonly string? ExternalServer = Environment.GetEnvironmentVariable("HOSPITALAI_TEST_POSTGRES");
 
-    public async ValueTask InitializeAsync() => await _container.StartAsync();
+    private readonly PostgreSqlContainer? _container =
+        string.IsNullOrEmpty(ExternalServer) ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    private string ServerConnectionString => _container?.GetConnectionString() ?? ExternalServer!;
+
+    public async ValueTask InitializeAsync()
+    {
+        if (_container is not null)
+        {
+            await _container.StartAsync();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
+    }
 
     public async Task<string> CreateDatabaseAsync()
     {
         var name = $"db_{Guid.NewGuid():N}";
-        await using var connection = new NpgsqlConnection(_container.GetConnectionString());
+        await using var connection = new NpgsqlConnection(ServerConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"CREATE DATABASE {name}", connection);
         await command.ExecuteNonQueryAsync();
-        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }.ConnectionString;
+        return new NpgsqlConnectionStringBuilder(ServerConnectionString) { Database = name }.ConnectionString;
     }
 }

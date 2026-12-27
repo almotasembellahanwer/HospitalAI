@@ -8,9 +8,10 @@ from app.providers.base import ProviderUnavailableError
 class OllamaProvider:
     name = "ollama"
 
-    def __init__(self, base_url: str, timeout_seconds: float) -> None:
+    def __init__(self, base_url: str, timeout_seconds: float, num_ctx: int = 8192) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        self.num_ctx = num_ctx
 
     async def list_models(self) -> list[str]:
         try:
@@ -37,7 +38,7 @@ class OllamaProvider:
             "system": system,
             "prompt": prompt,
             "stream": False,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_ctx": self.num_ctx},
         }
         if schema is not None:
             payload["format"] = schema

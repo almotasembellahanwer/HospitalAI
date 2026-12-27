@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
@@ -6,6 +7,8 @@ from pydantic.alias_generators import to_camel
 Language = Literal["en", "ar"]
 
 MAX_RAW_NOTES_LENGTH = 8000
+MAX_SOAP_FIELD_LENGTH = 8000
+MAX_VISITS = 20
 
 
 class CamelModel(BaseModel):
@@ -55,6 +58,28 @@ class SoapDraftResponse(CamelModel):
     objective: str
     assessment: str
     plan: str
+    provider: str
+    model: str
+    latency_ms: int
+
+
+class Visit(CamelModel):
+    date: date
+    assessment: StrictStr = Field(max_length=MAX_SOAP_FIELD_LENGTH)
+    plan: StrictStr = Field(max_length=MAX_SOAP_FIELD_LENGTH)
+
+
+class PatientSummaryRequest(CamelModel):
+    provider: StrictStr
+    model: StrictStr
+    language: Language
+    patient: Patient
+    visits: list[Visit] = Field(min_length=1, max_length=MAX_VISITS)
+
+
+class PatientSummaryResponse(CamelModel):
+    summary: str
+    visits_used: int
     provider: str
     model: str
     latency_ms: int

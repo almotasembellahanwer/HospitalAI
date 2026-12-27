@@ -11,5 +11,9 @@
     <ProjectReference Include="..\..\Modules\Identity\HospitalAI.Modules.Identity.Presentation\HospitalAI.Modules.Identity.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Patients\HospitalAI.Modules.Patients.Infrastructure\HospitalAI.Modules.Patients.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Patients\HospitalAI.Modules.Patients.Presentation\HospitalAI.Modules.Patients.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\Clinical\HospitalAI.Modules.Clinical.Infrastructure\HospitalAI.Modules.Clinical.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Clinical\HospitalAI.Modules.Clinical.Presentation\HospitalAI.Modules.Clinical.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\Copilot\HospitalAI.Modules.Copilot.Infrastructure\HospitalAI.Modules.Copilot.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Copilot\HospitalAI.Modules.Copilot.Presentation\HospitalAI.Modules.Copilot.Presentation.csproj" />
   </ItemGroup>
 </Project>

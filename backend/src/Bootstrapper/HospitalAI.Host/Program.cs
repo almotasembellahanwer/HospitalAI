@@ -1,3 +1,6 @@
+using HospitalAI.Host.Seeding;
+using HospitalAI.Modules.Clinical.Infrastructure;
+using HospitalAI.Modules.Copilot.Infrastructure;
 using HospitalAI.Modules.Identity.Infrastructure;
 using HospitalAI.Modules.Patients.Infrastructure;
 using HospitalAI.Shared.Infrastructure.Cqrs;
@@ -9,9 +12,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Source: https://learn.microsoft.com/aspnet/core/fundamentals/error-handling-api
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers().AddApplicationPart(typeof(HospitalAI.Modules.Identity.Presentation.AuthController).Assembly)
-    .AddApplicationPart(typeof(HospitalAI.Modules.Patients.Presentation.PatientsController).Assembly);
+    .AddApplicationPart(typeof(HospitalAI.Modules.Patients.Presentation.PatientsController).Assembly)
+    .AddApplicationPart(typeof(HospitalAI.Modules.Clinical.Presentation.VisitsController).Assembly)
+    .AddApplicationPart(typeof(HospitalAI.Modules.Copilot.Presentation.CopilotController).Assembly);
 
-var modules = builder.Services.AddModules(builder.Configuration, [new IdentityModule(), new PatientsModule()]);
+var modules = builder.Services.AddModules(builder.Configuration, [new IdentityModule(), new PatientsModule(), new ClinicalModule(), new CopilotModule()]);
 
 // Decorates handlers that are already registered, so it must stay after every module registration.
 builder.Services.AddCqrsValidation();
@@ -27,6 +32,10 @@ app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" })).AllowAnonymo
 app.MapControllers();
 
 await app.InitializeModulesAsync(modules);
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoData"))
+{
+    await DemoDataSeeder.SeedAsync(app.Services, app.Lifetime.ApplicationStopping);
+}
 
 await app.RunAsync();
 

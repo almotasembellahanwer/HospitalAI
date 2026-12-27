@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     api_key: str
     ollama_url: str = "http://localhost:11434"
     ollama_timeout_seconds: float = Field(default=150, gt=0)
+    ollama_num_ctx: int = Field(default=8192, gt=0)
     request_timeout_seconds: float = Field(default=160, gt=0)
 
     @field_validator("api_key")

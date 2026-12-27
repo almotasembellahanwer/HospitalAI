@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HospitalAI.Modules.Clinical.Domain\HospitalAI.Modules.Clinical.Domain.csproj" />
+    <ProjectReference Include="..\HospitalAI.Modules.Clinical.Contracts\HospitalAI.Modules.Clinical.Contracts.csproj" />
+    <ProjectReference Include="..\..\Patients\HospitalAI.Modules.Patients.Contracts\HospitalAI.Modules.Patients.Contracts.csproj" />
+  </ItemGroup>
+</Project>

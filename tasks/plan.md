@@ -5,6 +5,8 @@ Source spec: [SPEC.md](../SPEC.md) · Tasks: [todo.md](todo.md)
 ## Overview
 Build the V1 demo flow end to end: a doctor logs in, opens a patient, gets an AI history summary, types rough notes, gets a SOAP draft, edits it and signs it, and an admin can switch the model at runtime. The system is a .NET 10 modular monolith (identity, patients, clinical, copilot), a stateless FastAPI AI service on Ollama `qwen2.5:7b`, and a bilingual (EN/AR, RTL) React SPA.
 
+> **2026-12-27:** production features now come before the remaining UI tasks. See the production track in [todo.md](todo.md) and ADR-0003.
+
 ## Architecture Decisions
 - **Modular monolith with Clean Architecture per module** (ADR-0001). Architecture tests land in the first module task, so boundaries are enforced from the start, not bolted on later.
 - **CQRS in code** (ADR-0002), with hand-rolled handler interfaces and a validation decorator in the Shared Kernel.

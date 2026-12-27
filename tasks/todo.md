@@ -92,12 +92,14 @@ The first module, which sets the template every other module copies.
 **Files:** `Patient.cs`, `CreatePatient.cs`, `GetPatient.cs`, `PatientsController.cs`, `IPatientsModule.cs`
 
 ### T11: Patients search/list/update API  ·  S  ·  Deps: T10
-- [ ] `GET /api/patients?search=&page=` (name or MRN, paged projection); `PUT /api/patients/{id}`
+- [x] `GET /api/patients?search=&page=` (name or MRN, paged projection)
+- [ ] `PUT /api/patients/{id}`
 **Verify:** `dotnet test` (search by name or MRN, paging, update + validation)
 **Files:** `SearchPatients.cs`, `UpdatePatient.cs`, `PatientsController.cs`
 
 ### T12: Patients UI  ·  M  ·  Deps: T9, T11
-- [ ] Patient list with search and paging; create/edit form with validation; detail page (demographics, allergies, conditions)
+- [x] Patient list with search and paging; detail page (demographics, allergies, conditions)
+- [ ] Create/edit form with validation
 - [ ] All strings in EN and AR
 **Verify:** `npm run test` (form validation, list render); manual: create and edit a patient in AR
 **Files:** `features/patients/{PatientsPage,PatientForm,PatientDetailPage,api}.tsx`, locale files
@@ -117,20 +119,21 @@ The first module, which sets the template every other module copies.
 - [ ] All tests green; a doctor can create a patient and book and complete an appointment in both languages
 
 ### T15: Visit notes API  ·  M  ·  Deps: T13
-- [ ] VisitNote entity with a `Sign()` rule; commands: create draft (optionally from an appointment), update (409 if signed), sign; query: list per patient
-- [ ] `Clinical.Contracts.IClinicalModule.GetRecentSignedVisitsAsync(patientId, 20)` for the copilot
+- [x] VisitNote entity with a `Sign()` rule; commands: create draft, update (409 if signed or stale), sign; queries: get, list per patient *(linking to an appointment waits for T13)*
+- [x] `Clinical.Contracts.IClinicalModule`: `GetRecentSignedVisitsAsync` and `GetDraftSourceAsync` for the copilot
 **Verify:** `dotnet test` (draft → update → sign; update after sign 409; double sign 409; list order). Covers success criterion 3.
 **Files:** `VisitNote.cs`, `VisitCommands.cs`, `GetPatientVisits.cs`, `VisitsController.cs`, `IClinicalModule.cs`
 
 ### T16: Visit note UI  ·  M  ·  Deps: T14, T15
-- [ ] Editor: a raw notes textarea and four S/O/A/P fields; save draft; sign with confirmation; signed notes render read-only
-- [ ] Visit history list on the patient detail page; "Start visit" from an appointment
+- [x] Editor: a raw notes textarea and four S/O/A/P fields; save draft; sign with confirmation; signed notes render read-only
+- [x] Visit history list and "Start visit" on the patient detail page *(from an appointment: waits for T14)*
 **Verify:** `npm run test` (signed note is read-only); manual in AR
 **Files:** `features/visits/{VisitEditor,VisitHistory,api}.tsx`, locale files
 
 ### T17: Full synthetic demo seed  ·  S  ·  Deps: T15
-- [ ] ≈10 synthetic patients (mixed EN and AR names), each with allergies, conditions, and ≥3 signed visits; one patient with no visits; today's appointments for the demo doctor
-- [ ] Idempotent and Development-only
+- [x] 4 synthetic patients (EN and AR), three with 3 signed visits and one with none
+- [ ] Grow to ≈10 patients; today's appointments for the demo doctor
+- [x] Idempotent and Development-only (`Seed:DemoData`, on in the `http` launch profile)
 **Verify:** fresh DB + `dotnet run` → data visible in the UI; running it twice creates no duplicates
 **Files:** `Host/Seeding/DemoDataSeeder.cs`, `Host/Seeding/demo-data.json`
 
@@ -142,14 +145,15 @@ The first module, which sets the template every other module copies.
 ## Phase 3: Copilot
 
 ### T18: History summary endpoint (AI service)  ·  S  ·  Deps: T7
-- [ ] `POST /v1/summaries/patient-history` per contract (≤ 20 visits, `language`), prompt `summary_v1.py`
+- [x] `POST /v1/summaries/patient-history` per contract (≤ 20 visits, `language`), prompt `summary_v1.py`
+- [ ] Manual run against live qwen in EN and AR
 **Verify:** `uv run pytest` (happy path, 400, 503); manual run against qwen in EN and AR
 **Files:** `routers/summaries.py`, `prompts/summary_v1.py`, `schemas.py`, `tests/test_summary.py`
 
 ### T19: Copilot module: settings + AI client  ·  M  ·  Deps: T15, T6
-- [ ] Module scaffold, schema `copilot`; AiSettings (seeded `ollama`/`qwen2.5:7b`), AiAuditLog
-- [ ] `IAiClient` port and typed `HttpClient` adapter (X-Api-Key, 170s timeout; maps 503/502/timeout to `ai_unavailable`)
-- [ ] `GET /api/admin/ai/providers`, `GET|PUT /api/admin/ai/settings` (PUT rejects models not in the provider list → 400; Admin only)
+- [x] Module scaffold, schema `copilot`; AiSettings (seeded `ollama`/`qwen2.5:7b`), AiAuditLog
+- [x] `IAiClient` port and typed `HttpClient` adapter (X-Api-Key, 170s timeout; maps 503/502/timeout to `ai_unavailable`)
+- [x] `GET /api/admin/ai/providers`, `GET|PUT /api/admin/ai/settings` (PUT rejects models not in the provider list → 400; Admin only)
 **Verify:** `dotnet test` (fake AI client: settings update, invalid model 400, Doctor 403)
 **Files:** `AiSettings.cs`, `AiAuditLog.cs`, `AiServiceClient.cs`, `AiSettingsHandlers.cs`, `CopilotAdminController.cs`
 
@@ -159,20 +163,20 @@ The first module, which sets the template every other module copies.
 **Files:** `features/admin/{AiSettingsPage,api}.tsx`, locale files
 
 ### T21: SOAP draft use case (.NET)  ·  M  ·  Deps: T19, T7
-- [ ] `POST /api/visits/{id}/ai/soap-draft`: loads RawNotes via `IClinicalModule`, context via `IPatientsModule`, active settings, and the user's language; calls AI; returns the draft **without saving**
-- [ ] Writes one audit row per call (success or failure); `503 ai_unavailable` on failure
-- [ ] Privacy test: the fake AI client records requests; asserts no name, MRN, phone, or DOB
+- [x] `POST /api/visits/{id}/ai/soap-draft`: loads RawNotes via `IClinicalModule`, context via `IPatientsModule`, active settings, and the user's language; calls AI; returns the draft **without saving**
+- [x] Writes one audit row per call (success or failure); `503 ai_unavailable` on failure
+- [x] Privacy test: a stub AI service records the HTTP requests; asserts no name, MRN, phone, or DOB
 **Verify:** `dotnet test`. Covers success criteria 2 (API), 4 (audit records the new model after a switch), 6 (503), 7, and 8.
 **Files:** `GenerateSoapDraft.cs`, `CopilotController.cs`, `AuditWriter.cs`, `GenerateSoapDraftTests.cs`
 
 ### T22: SOAP draft in the editor UI  ·  S  ·  Deps: T21, T16
-- [ ] A "Draft with AI" button fills S/O/A/P with an "AI draft" badge; it doesn't save until the doctor saves; loading state; "AI unavailable" message on 503
+- [x] A "Draft with AI" button fills S/O/A/P with an "AI draft" badge; it doesn't save until the doctor saves; loading state; "AI unavailable" message on 503
 **Verify:** `npm run test` (badge, not auto-saved, unavailable state); manual with qwen in EN and AR
 **Files:** `features/visits/{AiDraftButton,VisitEditor}.tsx`, `features/copilot/api.ts`, locale files
 
 ### T23: History summary use case + UI  ·  M  ·  Deps: T21, T18
-- [ ] `POST /api/patients/{id}/ai/summary`: no signed visits → "No prior visits" with **no AI call**; otherwise the AI call, audited
-- [ ] Summary card on the patient detail page with a regenerate action and an unavailable state
+- [x] `POST /api/patients/{id}/ai/summary`: no signed visits → "No prior visits" with **no AI call**; otherwise the AI call, audited
+- [x] Summary card on the patient detail page with a regenerate action and an unavailable state
 **Verify:** `dotnet test` (no-visits short-circuit, audit, privacy); `npm run test`. Covers success criterion 1.
 **Files:** `GeneratePatientSummary.cs`, `CopilotController.cs`, `features/copilot/SummaryCard.tsx`, locale files
 
@@ -204,3 +208,16 @@ The first module, which sets the template every other module copies.
 
 ## ✅ Checkpoint 4: Complete
 - [ ] All 11 success criteria met with evidence; ready for review and portfolio
+
+---
+
+## Production track (approved 2026-12-27, see ADR-0003)
+
+This track comes before the remaining UI tasks above (T13, T14, T20, T24).
+
+- [x] **P1: AI flow.** T15 to T19 and T21 to T23, except the boxes still open above
+- [ ] **P2: Concurrency.** Redis job queue for AI calls, a cap on parallel jobs, idempotency keys, live progress in the UI
+- [ ] **P3: Caching.** AI summaries (cleared on sign) and the per-request user lookup
+- [ ] **P4: Rate limiting.** Per-user limits shared through Redis, stricter for AI and login
+- [ ] **P5: Load balancing.** Dockerfiles, Nginx, several API instances, shared Data Protection keys
+- [ ] **P6: Reliability and proof.** Retries, circuit breaker, OpenTelemetry, CI, k6 load tests with recorded results

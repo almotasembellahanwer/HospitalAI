@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from app.config import Settings, get_settings
 from app.errors import install_error_handlers
 from app.providers.registry import build_registry
-from app.routers import notes, providers
+from app.routers import notes, providers, summaries
 from app.security import require_api_key
 
 
@@ -22,7 +22,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for router in (providers.router, notes.router, *extra_v1_routers):
+    for router in (providers.router, notes.router, summaries.router, *extra_v1_routers):
         app.include_router(router, dependencies=[Depends(require_api_key)])
 
     return app

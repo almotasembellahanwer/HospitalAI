@@ -167,9 +167,9 @@ public class ArchitectureTests
     }
 
     [Fact]
-    public void The_module_set_covers_identity_and_patients()
+    public void The_module_set_covers_every_module()
     {
-        Assert.Equal(["Identity", "Patients"], ModuleNames());
+        Assert.Equal(["Clinical", "Copilot", "Identity", "Patients"], ModuleNames());
     }
 
     [Theory]

@@ -18,4 +18,7 @@ class ProviderRegistry:
 
 
 def build_registry(settings: Settings) -> ProviderRegistry:
-    return ProviderRegistry([OllamaProvider(settings.ollama_url, settings.ollama_timeout_seconds)])
+    ollama = OllamaProvider(
+        settings.ollama_url, settings.ollama_timeout_seconds, settings.ollama_num_ctx
+    )
+    return ProviderRegistry([ollama])

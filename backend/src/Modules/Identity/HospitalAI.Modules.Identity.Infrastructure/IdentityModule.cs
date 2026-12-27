@@ -1,4 +1,5 @@
 using HospitalAI.Modules.Identity.Application;
+using HospitalAI.Modules.Identity.Contracts;
 using HospitalAI.Shared.Infrastructure.Cqrs;
 using HospitalAI.Shared.Infrastructure.Modules;
 using Microsoft.AspNetCore.Hosting;
@@ -32,6 +33,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserReadModel, UserReadModel>();
+        services.AddScoped<IIdentityModule, IdentityModuleApi>();
         services.AddScoped<IdentitySeeder>();
         IdentityAuthentication.Add(services);
         services.AddCqrsHandlers(typeof(IPasswordHasher).Assembly);

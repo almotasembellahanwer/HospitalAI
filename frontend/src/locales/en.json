@@ -27,6 +27,52 @@
   },
   "errors": {
     "forbidden": "You do not have access to this page.",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "notFound": "Not found."
+  },
+  "patients": {
+    "search": "Search by name or MRN",
+    "searchSubmit": "Search",
+    "empty": "No patients found.",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "allergies": "Allergies",
+    "conditions": "Chronic conditions",
+    "none": "None recorded",
+    "sex": { "Male": "Male", "Female": "Female" }
+  },
+  "visits": {
+    "start": "Start visit",
+    "history": "Visit history",
+    "none": "No visits yet.",
+    "title": "Visit on {{date}}",
+    "backToPatient": "Back to patient",
+    "status": { "Draft": "Draft", "Signed": "Signed" },
+    "fields": {
+      "rawNotes": "Raw notes",
+      "subjective": "Subjective",
+      "objective": "Objective",
+      "assessment": "Assessment",
+      "plan": "Plan"
+    },
+    "save": "Save draft",
+    "sign": "Sign",
+    "confirmSign": "Sign this note? A signed note cannot be changed.",
+    "conflict": "This note changed in another window.",
+    "reload": "Reload"
+  },
+  "copilot": {
+    "summaryTitle": "AI history summary",
+    "summarizing": "Summarizing the history. This can take a minute or two...",
+    "summaryNote": "Signed visits used: {{visits}}. Model: {{model}}. Check it against the record.",
+    "noVisits": "No prior visits.",
+    "regenerate": "Regenerate",
+    "retry": "Try again",
+    "unavailable": "AI unavailable. Try again later.",
+    "draft": "Draft with AI",
+    "drafting": "Drafting the note. This can take a minute or two...",
+    "badge": "AI draft",
+    "confirmOverwrite": "Replace the current SOAP text with an AI draft?"
   }
 }

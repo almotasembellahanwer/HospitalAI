@@ -1,0 +1,106 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace HospitalAI.Modules.Copilot.Tests;
+
+public sealed record SentRequest(string Path, string? ApiKey, string Body);
+
+/// <summary>Stands in for the Python service at the HTTP level, so tests see the exact bytes that would be sent.</summary>
+public sealed class StubAiService : HttpMessageHandler
+{
+    public const string ProvidersJson = """[{"provider":"ollama","available":true,"models":["qwen2.5:7b","other:1b"]}]""";
+    public const string DraftJson = """{"subjective":"S","objective":"O","assessment":"A","plan":"P","provider":"ollama","model":"m","latencyMs":5}""";
+    public const string SummaryJson = """{"summary":"Known asthma.","visitsUsed":1,"provider":"ollama","model":"m","latencyMs":5}""";
+
+    public List<SentRequest> Sent { get; } = [];
+
+    /// <summary>Replaces the normal answer when set.</summary>
+    public Func<CancellationToken, Task<HttpResponseMessage>>? Override { get; set; }
+
+    public void Reset()
+    {
+        Sent.Clear();
+        Override = null;
+    }
+
+    public static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri!.AbsolutePath;
+        var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        Sent.Add(new SentRequest(path, request.Headers.GetValues("X-Api-Key").Single(), body));
+
+        if (Override is not null)
+        {
+            return await Override(cancellationToken);
+        }
+
+        return Json(path switch
+        {
+            "/v1/providers" => ProvidersJson,
+            "/v1/notes/soap-draft" => DraftJson,
+            _ => SummaryJson,
+        });
+    }
+}
+
+public sealed class CopilotHostFactory(string connectionString, StubAiService ai) : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Default", connectionString);
+        builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
+        builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");
+        builder.UseSetting("AiService:ApiKey", "test-key");
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)));
+            services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => ai));
+        });
+    }
+}
+
+public sealed class CopilotFixture : IAsyncLifetime
+{
+    private readonly PostgresFixture _postgres = new();
+
+    public StubAiService Ai { get; } = new();
+    public CopilotHostFactory Factory { get; private set; } = null!;
+    public HttpClient Doctor { get; private set; } = null!;
+    public HttpClient Admin { get; private set; } = null!;
+    public HttpClient Anonymous { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await _postgres.InitializeAsync();
+        Factory = new CopilotHostFactory(await _postgres.CreateDatabaseAsync(), Ai);
+        Anonymous = Factory.CreateClient();
+        Doctor = await LoggedIn("doctor@hospital.local", "Doctor-Pass-1!");
+        Admin = await LoggedIn("admin@hospital.local", "Admin-Pass-1!");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Doctor.Dispose();
+        Admin.Dispose();
+        Anonymous.Dispose();
+        await Factory.DisposeAsync();
+        Ai.Dispose();
+        await _postgres.DisposeAsync();
+    }
+
+    private async Task<HttpClient> LoggedIn(string email, string password)
+    {
+        var client = Factory.CreateClient();
+        var response = await client.PostAsJsonAsync(new Uri("/api/auth/login", UriKind.Relative), new { email, password });
+        response.EnsureSuccessStatusCode();
+        return client;
+    }
+}

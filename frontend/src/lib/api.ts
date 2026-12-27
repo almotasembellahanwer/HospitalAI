@@ -2,13 +2,15 @@ export class ApiError extends Error {
   readonly status: number
   readonly title: string
   readonly detail?: string
+  readonly code?: string
 
-  constructor(status: number, title: string, detail?: string) {
+  constructor(status: number, title: string, detail?: string, code?: string) {
     super(detail ?? title)
     this.name = 'ApiError'
     this.status = status
     this.title = title
     this.detail = detail
+    this.code = code
   }
 }
 
@@ -30,7 +32,8 @@ async function toApiError(response: Response) {
     if (body && typeof body === 'object') {
       const title = typeof body.title === 'string' ? body.title : genericTitle
       const detail = typeof body.detail === 'string' ? body.detail : undefined
-      return new ApiError(response.status, title, detail)
+      const code = typeof body.code === 'string' ? body.code : undefined
+      return new ApiError(response.status, title, detail, code)
     }
   } catch {
     return new ApiError(response.status, genericTitle)

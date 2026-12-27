@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HospitalAI.Modules.Copilot.Application\HospitalAI.Modules.Copilot.Application.csproj" />
+    <ProjectReference Include="..\HospitalAI.Modules.Copilot.Contracts\HospitalAI.Modules.Copilot.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\HospitalAI.Modules.Identity.Contracts\HospitalAI.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Shared\HospitalAI.Shared.Infrastructure\HospitalAI.Shared.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

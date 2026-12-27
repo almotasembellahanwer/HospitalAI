@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="SSH.NET" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bootstrapper\HospitalAI.Host\HospitalAI.Host.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Clinical\HospitalAI.Modules.Clinical.Contracts\HospitalAI.Modules.Clinical.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Clinical\HospitalAI.Modules.Clinical.Domain\HospitalAI.Modules.Clinical.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Clinical\HospitalAI.Modules.Clinical.Infrastructure\HospitalAI.Modules.Clinical.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

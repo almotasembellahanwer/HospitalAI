@@ -3,7 +3,10 @@ import { HomeRedirect, RequireAuth, RequireRole } from '@/components/guards'
 import { SessionExpiry } from '@/components/SessionExpiry'
 import { AiSettingsPage } from '@/features/admin/AiSettingsPage'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { DoctorHome, PatientsPlaceholder } from '@/features/doctor/DoctorHome'
+import { DoctorHome } from '@/features/doctor/DoctorHome'
+import { PatientPage } from '@/features/patients/PatientPage'
+import { PatientsPage } from '@/features/patients/PatientsPage'
+import { VisitPage } from '@/features/visits/VisitPage'
 
 export default function App() {
   return (
@@ -14,7 +17,9 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route element={<RequireRole role="Doctor" />}>
             <Route path="/" element={<DoctorHome />} />
-            <Route path="/patients" element={<PatientsPlaceholder />} />
+            <Route path="/patients" element={<PatientsPage />} />
+            <Route path="/patients/:id" element={<PatientPage />} />
+            <Route path="/visits/:id" element={<VisitPage />} />
           </Route>
           <Route element={<RequireRole role="Admin" />}>
             <Route path="/admin/ai-settings" element={<AiSettingsPage />} />

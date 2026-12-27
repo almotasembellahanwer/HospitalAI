@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HospitalAI.Modules.Copilot.Domain\HospitalAI.Modules.Copilot.Domain.csproj" />
+    <ProjectReference Include="..\HospitalAI.Modules.Copilot.Contracts\HospitalAI.Modules.Copilot.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\HospitalAI.Modules.Identity.Contracts\HospitalAI.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Patients\HospitalAI.Modules.Patients.Contracts\HospitalAI.Modules.Patients.Contracts.csproj" />
+    <ProjectReference Include="..\..\Clinical\HospitalAI.Modules.Clinical.Contracts\HospitalAI.Modules.Clinical.Contracts.csproj" />
+  </ItemGroup>
+</Project>

@@ -47,6 +47,14 @@ public sealed class PatientsController : ControllerBase
             : created.ToHttpResult();
     }
 
+    [HttpGet]
+    public async Task<IResult> Search(
+        [FromServices] IQueryHandler<SearchPatientsQuery, PatientPageDto> searchPatients,
+        CancellationToken cancellationToken,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1) =>
+        (await searchPatients.Handle(new SearchPatientsQuery(search, page), cancellationToken)).ToHttpResult();
+
     [HttpGet("{id:guid}")]
     public async Task<IResult> Get(
         Guid id,
