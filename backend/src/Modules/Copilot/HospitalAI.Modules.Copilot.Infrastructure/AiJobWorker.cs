@@ -45,12 +45,14 @@ internal sealed partial class AiJobWorker(
 
     private async Task ProcessAsync(AiJobLease lease, CancellationToken stoppingToken)
     {
+        using var telemetry = new AiJobTelemetry(lease);
         using var working = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         using var finished = new CancellationTokenSource();
         var renewal = KeepLeaseAsync(lease, working, finished.Token);
         try
         {
             var result = await RunAsync(lease, working.Token);
+            telemetry.Outcome = (result.IsSuccess ? AiJobStatus.Completed : AiJobStatus.Failed).ToString();
             _ = result.IsSuccess
                 ? await jobs.CompleteAsync(lease, result.Value)
                 : await jobs.FailAsync(lease, result.Error!.Code);

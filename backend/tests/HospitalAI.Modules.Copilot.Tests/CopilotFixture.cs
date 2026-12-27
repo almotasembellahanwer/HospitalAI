@@ -50,7 +50,7 @@ public sealed class StubAiService : HttpMessageHandler
     }
 }
 
-public sealed class CopilotHostFactory(string connectionString, string redis, StubAiService ai) : WebApplicationFactory<Program>
+public sealed class CopilotHostFactory(string connectionString, string redis, StubAiService ai, int circuitMinimumCalls = 100_000) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -63,6 +63,9 @@ public sealed class CopilotHostFactory(string connectionString, string redis, St
         builder.UseSetting("Seed:AdminPassword", "Admin-Pass-1!");
         builder.UseSetting("Seed:DoctorPassword", "Doctor-Pass-1!");
         builder.UseSetting("AiService:ApiKey", "test-key");
+        builder.UseSetting("AiService:RetryDelay", "00:00:00.001");
+        builder.UseSetting("AiService:CircuitMinimumCalls", circuitMinimumCalls.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.UseSetting("AiService:CircuitBreakDuration", "00:00:01");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)));
@@ -90,6 +93,9 @@ public sealed class CopilotFixture : IAsyncLifetime
         Doctor = await LoggedIn("doctor@hospital.local", "Doctor-Pass-1!");
         Admin = await LoggedIn("admin@hospital.local", "Admin-Pass-1!");
     }
+
+    public async Task<CopilotHostFactory> SeparateHostAsync(StubAiService ai, int circuitMinimumCalls) =>
+        new(await _postgres.CreateDatabaseAsync(), $"{_redis.ConnectionString},defaultDatabase=1", ai, circuitMinimumCalls);
 
     public async ValueTask DisposeAsync()
     {

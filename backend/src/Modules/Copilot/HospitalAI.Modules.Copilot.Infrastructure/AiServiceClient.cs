@@ -3,6 +3,7 @@ using System.Text.Json;
 using HospitalAI.Modules.Copilot.Application;
 using HospitalAI.Shared.Kernel;
 using Microsoft.Extensions.Logging;
+using Polly.CircuitBreaker;
 
 namespace HospitalAI.Modules.Copilot.Infrastructure;
 
@@ -49,6 +50,10 @@ internal sealed partial class AiServiceClient(HttpClient http, ILogger<AiService
         catch (HttpRequestException)
         {
             return Fail(path, "unreachable");
+        }
+        catch (BrokenCircuitException)
+        {
+            return Fail(path, "circuit_open");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

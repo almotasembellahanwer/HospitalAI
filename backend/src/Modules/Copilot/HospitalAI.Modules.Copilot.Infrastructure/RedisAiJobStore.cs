@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using HospitalAI.Modules.Copilot.Application;
 using HospitalAI.Modules.Copilot.Contracts;
@@ -16,7 +17,7 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
           local existing = redis.call('GET', KEYS[4])
           if existing and redis.call('EXISTS', ARGV[1] .. existing) == 1 then return existing end
         end
-        if not ARGV[9] then
+        if not ARGV[10] then
           local unfinished = 0
           for _, key in ipairs({ KEYS[2], KEYS[3] }) do
             for _, id in ipairs(redis.call('ZRANGE', key, 0, -1)) do
@@ -28,10 +29,10 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         local seq = redis.call('INCR', KEYS[1])
         local job = ARGV[1] .. ARGV[2]
         redis.call('HSET', job, 'user', ARGV[3], 'operation', ARGV[4], 'target', ARGV[5],
-          'refresh', ARGV[7], 'status', 'Queued', 'attempts', 0, 'seq', seq)
+          'refresh', ARGV[7], 'status', 'Queued', 'attempts', 0, 'seq', seq, 'trace', ARGV[9])
         redis.call('EXPIRE', job, ARGV[6])
-        if ARGV[9] then
-          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[9])
+        if ARGV[10] then
+          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[10])
         else
           redis.call('ZADD', KEYS[2], seq, ARGV[2])
         end
@@ -67,8 +68,8 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             redis.call('HSET', job, 'status', 'Running')
             redis.call('EXPIRE', job, ARGV[6])
             redis.call('ZADD', KEYS[2], now + ARGV[2], id)
-            local data = redis.call('HMGET', job, 'user', 'operation', 'target', 'refresh')
-            return { id, data[1], data[2], data[3], data[4], tostring(attempt) }
+            local data = redis.call('HMGET', job, 'user', 'operation', 'target', 'refresh', 'trace')
+            return { id, data[1], data[2], data[3], data[4], tostring(attempt), data[5] or '' }
           end
         end
         """;
@@ -142,6 +143,7 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
                     Seconds(lifetime),
                     request.Refresh,
                     options.MaxUnfinishedPerUser,
+                    Activity.Current?.Id ?? string.Empty,
                     .. result,
                 ]))!;
             if (added.Length == 0)
@@ -213,7 +215,8 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         return new AiJobLease(
             Guid.Parse(values[0]),
             ReadRequest(values[1], values[2], values[3], values[4]),
-            int.Parse(values[5], CultureInfo.InvariantCulture));
+            int.Parse(values[5], CultureInfo.InvariantCulture),
+            values[6]);
     }
 
     public Task<bool> RenewAsync(AiJobLease lease) => ChangeAsync(

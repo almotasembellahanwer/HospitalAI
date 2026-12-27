@@ -14,7 +14,7 @@ public enum AiJobStatus
 
 public sealed record AiJobRequest(Guid UserId, AiOperation Operation, Guid TargetId, bool Refresh = false);
 
-public sealed record AiJobLease(Guid JobId, AiJobRequest Request, int Attempt);
+public sealed record AiJobLease(Guid JobId, AiJobRequest Request, int Attempt, string? TraceParent = null);
 
 public sealed record AiJobState(
     Guid JobId, AiJobRequest Request, AiJobStatus Status, int? Position, string? ResultJson, string? ErrorCode);

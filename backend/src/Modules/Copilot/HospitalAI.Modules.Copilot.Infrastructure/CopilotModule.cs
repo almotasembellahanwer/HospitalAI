@@ -49,12 +49,13 @@ public sealed class CopilotModule : IModule
             services.AddHostedService<AiJobWorker>();
         }
 
-        services.AddHttpClient<IAiClient, AiServiceClient>(client =>
+        var aiService = services.AddHttpClient<IAiClient, AiServiceClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? DefaultAiServiceUrl);
             client.Timeout = AiServiceTimeout;
             client.DefaultRequestHeaders.Add(AiServiceClient.ApiKeyHeader, configuration["AiService:ApiKey"]);
         });
+        AiServiceResilience.Add(aiService, configuration);
         services.AddCqrsHandlers(typeof(IAiSettingsRepository).Assembly);
     }
 

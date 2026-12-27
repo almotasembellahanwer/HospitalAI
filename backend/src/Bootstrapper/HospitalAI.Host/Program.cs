@@ -19,6 +19,7 @@ builder.Services.AddControllers().AddApplicationPart(typeof(HospitalAI.Modules.I
     .AddApplicationPart(typeof(HospitalAI.Modules.Clinical.Presentation.VisitsController).Assembly)
     .AddApplicationPart(typeof(HospitalAI.Modules.Copilot.Presentation.CopilotController).Assembly);
 
+builder.Services.AddTelemetry(builder.Configuration);
 builder.Services.AddLoadBalancing(builder.Configuration);
 builder.Services.AddRedis(builder.Configuration);
 builder.Services.AddSharedRateLimiting(builder.Configuration);

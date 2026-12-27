@@ -1,0 +1,18 @@
+services:
+  api:
+    environment:
+      RateLimits__PerUserPerMinute: 10000000
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    command: ["run", "--quiet", "--no-usage-report", "/scripts/doctor.js"]
+    environment:
+      DOCTOR_PASSWORD: ${SEED_DOCTOR_PASSWORD}
+      USERS: ${LOAD_USERS:-50}
+    volumes:
+      - ./load-tests:/scripts:ro
