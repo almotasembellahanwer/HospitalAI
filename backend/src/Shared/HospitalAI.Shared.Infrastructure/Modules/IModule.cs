@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,5 +9,5 @@ public interface IModule
 
     void ConfigureServices(IServiceCollection services, IConfiguration configuration);
 
-    Task InitializeAsync(IServiceProvider services, IWebHostEnvironment environment, CancellationToken cancellationToken);
+    Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken);
 }

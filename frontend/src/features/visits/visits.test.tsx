@@ -271,12 +271,20 @@ describe('AI jobs', () => {
     expect(await screen.findByText('This note changed in another window.')).toBeTruthy()
   })
 
-  it('repeats a request lost on the network with the same key', async () => {
+  it.each([
+    [
+      'the network',
+      () => {
+        throw new TypeError('network')
+      },
+    ],
+    ['a stopped server', () => new Response('<html>Bad Gateway</html>', { status: 502 })],
+  ])('repeats a request lost by %s with the same key', async (_, lost) => {
     const { backend, calls } = visitBackend()
     const working = backend.routes[draftRoute]
     backend.routes[draftRoute] = () => {
       backend.routes[draftRoute] = working
-      throw new TypeError('network')
+      return lost()
     }
     await startDraft()
     await waitFor(() => expect(field('Plan').value).toBe('AI P'))

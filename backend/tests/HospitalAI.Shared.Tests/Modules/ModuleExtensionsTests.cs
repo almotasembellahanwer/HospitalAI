@@ -1,5 +1,4 @@
 using HospitalAI.Shared.Infrastructure.Modules;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,7 +34,7 @@ public class ModuleExtensionsTests
 
         public void ConfigureServices(IServiceCollection services, IConfiguration configuration) => Configured = true;
 
-        public Task InitializeAsync(IServiceProvider services, IWebHostEnvironment environment, CancellationToken cancellationToken) =>
+        public Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken) =>
             Task.CompletedTask;
     }
 }

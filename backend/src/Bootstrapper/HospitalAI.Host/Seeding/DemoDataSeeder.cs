@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HospitalAI.Host.Seeding;
 
 /// <summary>
-/// Synthetic patients with signed visits, for trying the AI features. Runs only in Development with
+/// Synthetic patients with signed visits, for trying the AI features. Runs only with
 /// Seed:DemoData=true, and only while there are no patients.
 /// </summary>
 internal static class DemoDataSeeder

@@ -61,7 +61,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | Frontend | React 19 + TypeScript, Vite, React Router, TanStack Query, Tailwind CSS (logical properties for RTL) + shadcn/ui, react-i18next (English + Arabic, RTL) |
 | Database | PostgreSQL 17 (Docker) |
 | Job queue and caches | Redis 8 (Docker), StackExchange.Redis |
-| Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters, shared Data Protection keys), Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
+| Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters), shared Data Protection keys on a volume, Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
 | Tests | xUnit + WebApplicationFactory + Testcontainers, NetArchTest (architecture rules); pytest + respx; Vitest + Testing Library; Playwright (1 E2E) |
 
 ## Data Model
@@ -358,5 +358,12 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - Successful sign-ins count too, and an unknown email is limited like a real one, so the limit doesn't reveal which accounts exist. The email is stored only as a hash. An attacker using many addresses is not stopped by the per-account limit, because a limit on the account alone would let anyone lock a doctor out.
 - Going over a limit returns 429 `rate_limited` with `Retry-After`. A user can have 5 unfinished AI jobs (`AiJobs:MaxUnfinishedPerUser`); one more returns 429 `ai_jobs.too_many`.
 - With Redis down, requests are not limited, so doctors can keep working. This includes sign-in attempts.
-- The IP address is the direct connection's. Behind the load balancer (step 5), the API must be told to trust its forwarded address, or all signed-out users will share one limit.
+- The IP address is the direct connection's, unless that connection comes from `LoadBalancer:TrustedNetwork`. Then it is the one Nginx forwards. Nginx overwrites any `X-Forwarded-For` the client sends.
+- Several identical API copies run behind Nginx (`API_COPIES`, default 3). Any copy can answer any request. Nginx finds copies through Docker's DNS, so adding or removing one needs no Nginx restart.
+- When a copy fails, Nginx sends GET requests to another one. A POST that already reached a copy is not repeated and returns 502 or 504. The browser repeats only AI requests, with the same `Idempotency-Key`.
+- Sign-in cookie keys are files on a volume that all copies share. They are not in Redis, because Redis keeps nothing on disk here. The files are not encrypted, so access to the volume must be restricted. Copies on several machines need shared storage.
+- Outside Development, the API doesn't change the database when it starts. Running it once with `--PrepareOnly=true` applies migrations, creates the first accounts and the cookie keys, then exits. Compose does this before starting the copies.
+- The Nginx access log leaves out query strings, because a patient search contains a name.
+- The gateway serves plain HTTP and listens only on this computer by default. HTTPS must be added before anyone else uses it.
+- On Docker Desktop, Nginx can see every outside client as one address, so they share the sign-in limit per address.
 - Demo data is seeded only when `Seed:DemoData` is true and there are no patients yet.

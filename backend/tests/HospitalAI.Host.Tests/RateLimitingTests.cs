@@ -28,6 +28,8 @@ public sealed class RateLimitFixture : IAsyncLifetime
         await _postgres.DisposeAsync();
     }
 
+    public Task<string> NewDatabaseAsync() => _postgres.CreateDatabaseAsync();
+
     public string NewRedis() => $"{_redis.GetConnectionString()},defaultDatabase={Interlocked.Increment(ref _redisDatabase)}";
 
     public WebApplicationFactory<Program> CreateHost(string redis, params (string Name, int Value)[] limits) =>

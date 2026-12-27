@@ -2,11 +2,9 @@ using HospitalAI.Modules.Identity.Application;
 using HospitalAI.Modules.Identity.Contracts;
 using HospitalAI.Shared.Infrastructure.Cqrs;
 using HospitalAI.Shared.Infrastructure.Modules;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 using System.Net.Sockets;
 
@@ -41,15 +39,10 @@ public sealed class IdentityModule : IModule
         services.AddCqrsHandlers(typeof(IPasswordHasher).Assembly);
     }
 
-    public async Task InitializeAsync(IServiceProvider services, IWebHostEnvironment environment, CancellationToken cancellationToken)
+    public async Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-
-        if (!environment.IsDevelopment())
-        {
-            return;
-        }
 
         try
         {

@@ -12,6 +12,7 @@ type AiJob<T> = {
 }
 
 const reconnectDelayMs = 2000
+const lostResponseStatuses = [0, 502, 504]
 
 export async function runAiJob<T>(path: string, onProgress?: OnAiJobProgress): Promise<T> {
   const job = await followJob<T>(await startJob(path), onProgress)
@@ -26,7 +27,7 @@ async function startJob(path: string) {
   try {
     return (await start()).jobId
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 0) throw error
+    if (!(error instanceof ApiError) || !lostResponseStatuses.includes(error.status)) throw error
     return (await start()).jobId
   }
 }

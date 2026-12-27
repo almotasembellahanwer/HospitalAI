@@ -28,7 +28,7 @@ public static class ModuleExtensions
     {
         foreach (var module in modules)
         {
-            await module.InitializeAsync(app.Services, app.Environment, cancellationToken);
+            await module.InitializeAsync(app.Services, cancellationToken);
         }
     }
 }

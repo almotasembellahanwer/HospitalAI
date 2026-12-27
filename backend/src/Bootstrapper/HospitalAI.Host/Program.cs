@@ -1,3 +1,4 @@
+using HospitalAI.Host;
 using HospitalAI.Host.Seeding;
 using HospitalAI.Modules.Clinical.Infrastructure;
 using HospitalAI.Modules.Copilot.Infrastructure;
@@ -18,6 +19,7 @@ builder.Services.AddControllers().AddApplicationPart(typeof(HospitalAI.Modules.I
     .AddApplicationPart(typeof(HospitalAI.Modules.Clinical.Presentation.VisitsController).Assembly)
     .AddApplicationPart(typeof(HospitalAI.Modules.Copilot.Presentation.CopilotController).Assembly);
 
+builder.Services.AddLoadBalancing(builder.Configuration);
 builder.Services.AddRedis(builder.Configuration);
 builder.Services.AddSharedRateLimiting(builder.Configuration);
 var modules = builder.Services.AddModules(builder.Configuration, [new IdentityModule(), new PatientsModule(), new ClinicalModule(), new CopilotModule()]);
@@ -27,6 +29,7 @@ builder.Services.AddCqrsValidation();
 
 var app = builder.Build();
 
+app.UseLoadBalancerHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
@@ -36,10 +39,21 @@ app.UseAuthorization();
 app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" })).AllowAnonymous().DisableRateLimiting();
 app.MapControllers();
 
-await app.InitializeModulesAsync(modules);
-if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:DemoData"))
+var prepareOnly = app.Configuration.GetValue<bool>("PrepareOnly");
+if (prepareOnly || app.Environment.IsDevelopment())
 {
-    await DemoDataSeeder.SeedAsync(app.Services, app.Lifetime.ApplicationStopping);
+    await app.InitializeModulesAsync(modules);
+    if (app.Configuration.GetValue<bool>("Seed:DemoData"))
+    {
+        await DemoDataSeeder.SeedAsync(app.Services, app.Lifetime.ApplicationStopping);
+    }
+}
+
+if (prepareOnly)
+{
+    app.CreateSharedKeys();
+    await app.DisposeAsync();
+    return;
 }
 
 await app.RunAsync();

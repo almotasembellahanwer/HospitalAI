@@ -2,12 +2,10 @@ using HospitalAI.Modules.Clinical.Application;
 using HospitalAI.Modules.Clinical.Contracts;
 using HospitalAI.Shared.Infrastructure.Cqrs;
 using HospitalAI.Shared.Infrastructure.Modules;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 using System.Net.Sockets;
 
@@ -38,13 +36,8 @@ public sealed class ClinicalModule : IModule
         services.AddCqrsHandlers(typeof(IVisitRepository).Assembly);
     }
 
-    public async Task InitializeAsync(IServiceProvider services, IWebHostEnvironment environment, CancellationToken cancellationToken)
+    public async Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        if (!environment.IsDevelopment())
-        {
-            return;
-        }
-
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ClinicalDbContext>();
 

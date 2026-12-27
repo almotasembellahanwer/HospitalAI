@@ -39,6 +39,16 @@ To use Ollama instead, install a model there and select it with `PUT /api/admin/
 
 In PowerShell, set the key first with `$env:API_KEY="<ai key>"`. Open http://localhost:5173 and sign in as `doctor@hospital.local`. The first start adds four synthetic patients.
 
+## Run everything in Docker
+This starts Nginx, three copies of the API, the AI service, PostgreSQL and Redis. Only the model server runs outside Docker, so start it first with the `llama-server` command above. Fill in the passwords in `.env` (letters and digits only for the database), then:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Open http://localhost:8088. Set `API_COPIES` in `.env` to change the number of API copies. This setup has its own database, separate from the development one. It uses plain HTTP, so it is reachable only from this computer; add HTTPS before opening it to others.
+
+## Tests
 Backend tests start PostgreSQL and Redis in Docker. To use a PostgreSQL server you already have, set `HOSPITALAI_TEST_POSTGRES` to its connection string.
 
 All data is synthetic. Do not use with real patient information.

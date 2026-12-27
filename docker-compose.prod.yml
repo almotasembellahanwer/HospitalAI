@@ -1,0 +1,84 @@
+name: hospitalai-prod
+
+x-api: &api
+  image: hospitalai-api
+  environment: &api-environment
+    ASPNETCORE_ENVIRONMENT: Production
+    ConnectionStrings__Default: Host=postgres;Database=${POSTGRES_DB:-hospitalai};Username=${POSTGRES_USER:-hospitalai};Password=${POSTGRES_PASSWORD};Maximum Pool Size=25;GSS Encryption Mode=Disable
+    ConnectionStrings__Redis: redis:6379
+    AiService__BaseUrl: http://ai-service:8000
+    AiService__ApiKey: ${AI_SERVICE_API_KEY:?set AI_SERVICE_API_KEY in .env}
+    DataProtection__KeysPath: /keys
+    LoadBalancer__TrustedNetwork: ${APP_SUBNET:-172.30.0.0/24}
+  volumes:
+    - keys:/keys
+
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+
+  prepare:
+    <<: *api
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["--PrepareOnly=true"]
+    environment:
+      <<: *api-environment
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env}
+      Seed__DoctorPassword: ${SEED_DOCTOR_PASSWORD:?set SEED_DOCTOR_PASSWORD in .env}
+      Seed__DemoData: ${SEED_DEMO_DATA:-false}
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-service:
+    build: ./ai-service
+    image: hospitalai-ai-service
+    environment:
+      API_KEY: ${AI_SERVICE_API_KEY}
+      UNSLOTH_URL: ${UNSLOTH_URL:-http://host.docker.internal:8081}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+
+  api:
+    <<: *api
+    deploy:
+      replicas: ${API_COPIES:-3}
+    stop_grace_period: 40s
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+
+  gateway:
+    build: ./frontend
+    image: hospitalai-gateway
+    ports:
+      - "${GATEWAY_ADDRESS:-127.0.0.1}:${GATEWAY_PORT:-8088}:80"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${APP_SUBNET:-172.30.0.0/24}
+
+volumes:
+  keys:

@@ -9,7 +9,8 @@ V1 was planned as a single-instance demo. The goal now includes running it like 
 
 ## Decision
 Keep the modular monolith (ADR-0001) and run several identical instances of it.
-- **Redis** holds everything instances must share: the AI job queue, caches, rate-limit counters, and Data Protection keys (without shared keys, a cookie issued by one instance is rejected by the others).
+- **Redis** holds what instances share while running: the AI job queue, caches and rate-limit counters.
+- **A shared volume** holds the Data Protection keys (without shared keys, a cookie issued by one instance is rejected by the others). Changed in step 5: the first plan was Redis, but Redis writes nothing to disk here, so a restart would lose the keys and later instances would create different ones.
 - **Nginx** balances load across the instances. No sticky sessions are needed, because instances keep no session state.
 - **AI calls become background jobs** with a cap on parallel work. The browser gets a job id and follows its progress.
 - **OpenTelemetry** provides traces and metrics, and **k6** measures the result.
