@@ -30,7 +30,7 @@ test('an admin switches the model and the next draft uses it', async ({ page, br
   original = { provider, model }
   await page.getByLabel(en.aiSettings.provider, { exact: true }).selectOption(next.provider)
   await page.getByLabel(en.aiSettings.model, { exact: true }).selectOption(next.model)
-  await page.getByRole('button', { name: en.aiSettings.save, exact: true }).click()
+  await page.getByRole('button', { name: en.common.save, exact: true }).click()
   await expect(page.getByText(en.aiSettings.saved, { exact: true })).toBeVisible()
   await page.reload()
   await expect(inUse(page)).toContainText(next.model)

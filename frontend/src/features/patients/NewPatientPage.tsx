@@ -12,7 +12,7 @@ export function NewPatientPage() {
   const queryClient = useQueryClient()
   const create = useMutation({
     mutationFn: patientsApi.create,
-    onSuccess: () => queryClient.removeQueries({ queryKey: patientListKey }),
+    onSuccess: () => void queryClient.resetQueries({ queryKey: patientListKey }),
   })
 
   return (

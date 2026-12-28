@@ -158,7 +158,7 @@ function ChoiceForm({ settings, providers }: { settings: AiSettings; providers: 
       {save.isSuccess && <p role="status">{t('aiSettings.saved')}</p>}
       <div>
         <Button type="submit" disabled={!canSave}>
-          {save.isPending ? t('aiSettings.saving') : t('aiSettings.save')}
+          {save.isPending ? t('common.saving') : t('common.save')}
         </Button>
       </div>
     </form>

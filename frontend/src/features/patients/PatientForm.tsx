@@ -55,6 +55,7 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<FormErrors>({})
   const submitted = useRef(false)
+  const dateInput = useRef<HTMLInputElement>(null)
 
   const unchanged =
     unchangedIsSaved === true && JSON.stringify(fieldsOf(values)) === JSON.stringify(fieldsOf(initial))
@@ -74,6 +75,7 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
     if (submitted.current) return
     const fields = fieldsOf(values)
     const next = validate(fields)
+    if (dateInput.current?.validity.badInput) next.dateOfBirth = 'patients.form.dateRange'
     setErrors(next)
     if (hasErrors(next)) return
     submitted.current = true
@@ -84,48 +86,66 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <Field label={t('patients.form.firstName')} error={errorFor('firstName')}>
-        {(props) => <input {...props} {...bind('firstName')} dir="auto" className={inputClass} />}
-      </Field>
-      <Field label={t('patients.form.lastName')} error={errorFor('lastName')}>
-        {(props) => <input {...props} {...bind('lastName')} dir="auto" className={inputClass} />}
-      </Field>
-      <Field label={t('patients.form.dateOfBirth')} error={errorFor('dateOfBirth')}>
-        {(props) => <input {...props} {...bind('dateOfBirth')} type="date" min={min} max={max} className={inputClass} />}
-      </Field>
-      <Field label={t('patients.form.sex')} error={errorFor('sex')}>
-        {(props) => (
-          <select {...props} {...bind('sex')} className={inputClass}>
-            <option value="" />
-            {(['Female', 'Male'] as const).map((sex) => (
-              <option key={sex} value={sex}>
-                {t(`patients.sex.${sex}`)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field label={t('patients.form.phone')} error={errorFor('phone')}>
-        {(props) => <input {...props} {...bind('phone')} type="tel" dir="ltr" className={inputClass} />}
-      </Field>
-      <Field label={t('patients.allergies')} hint={t('patients.form.onePerLine')} error={errorFor('allergies')}>
-        {(props) => <textarea {...props} {...bind('allergies')} dir="auto" rows={4} className={inputClass} />}
-      </Field>
-      <Field
-        label={t('patients.conditions')}
-        hint={t('patients.form.onePerLine')}
-        error={errorFor('chronicConditions')}
-      >
-        {(props) => <textarea {...props} {...bind('chronicConditions')} dir="auto" rows={4} className={inputClass} />}
-      </Field>
+      <fieldset disabled={saving} className="flex flex-col gap-4">
+        <Field label={t('patients.form.firstName')} error={errorFor('firstName')}>
+          {(props) => <input {...props} {...bind('firstName')} dir="auto" className={inputClass} />}
+        </Field>
+        <Field label={t('patients.form.lastName')} error={errorFor('lastName')}>
+          {(props) => <input {...props} {...bind('lastName')} dir="auto" className={inputClass} />}
+        </Field>
+        <Field label={t('patients.form.dateOfBirth')} error={errorFor('dateOfBirth')}>
+          {(props) => (
+            <input
+              {...props}
+              {...bind('dateOfBirth')}
+              ref={dateInput}
+              type="date"
+              min={min}
+              max={max}
+              className={inputClass}
+            />
+          )}
+        </Field>
+        <Field label={t('patients.form.sex')} error={errorFor('sex')}>
+          {(props) => (
+            <select {...props} {...bind('sex')} className={inputClass}>
+              <option value="" />
+              {(['Female', 'Male'] as const).map((sex) => (
+                <option key={sex} value={sex}>
+                  {t(`patients.sex.${sex}`)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label={t('patients.form.phone')} error={errorFor('phone')}>
+          {(props) => <input {...props} {...bind('phone')} type="tel" dir="ltr" className={inputClass} />}
+        </Field>
+        <Field label={t('patients.allergies')} hint={t('patients.form.onePerLine')} error={errorFor('allergies')}>
+          {(props) => <textarea {...props} {...bind('allergies')} dir="auto" rows={4} className={inputClass} />}
+        </Field>
+        <Field
+          label={t('patients.conditions')}
+          hint={t('patients.form.onePerLine')}
+          error={errorFor('chronicConditions')}
+        >
+          {(props) => <textarea {...props} {...bind('chronicConditions')} dir="auto" rows={4} className={inputClass} />}
+        </Field>
+      </fieldset>
       {problem}
       <div className="flex gap-2">
         <Button type="submit" disabled={saving || unchanged}>
           {saving ? t('common.saving') : t('common.save')}
         </Button>
-        <Button asChild variant="outline">
-          <Link to={cancelTo}>{t('common.cancel')}</Link>
-        </Button>
+        {saving ? (
+          <Button type="button" variant="outline" disabled>
+            {t('common.cancel')}
+          </Button>
+        ) : (
+          <Button asChild variant="outline">
+            <Link to={cancelTo}>{t('common.cancel')}</Link>
+          </Button>
+        )}
       </div>
     </form>
   )

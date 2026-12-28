@@ -20,17 +20,20 @@ export function EditPatientPage() {
   })
 
   if (patient.isPending) return <p role="status">{t('errors.loading')}</p>
-  if (patient.isError) return <p role="alert">{errorMessage(t, patient.error)}</p>
+  if (!patient.data) return <p role="alert">{errorMessage(t, patient.error)}</p>
   return (
     <PatientEditor
       key={`${id}-${patient.dataUpdatedAt}`}
       patient={patient.data}
+      reloadError={patient.error}
       onReload={() => void patient.refetch()}
     />
   )
 }
 
-function PatientEditor({ patient, onReload }: { patient: Patient; onReload: () => void }) {
+type EditorProps = { patient: Patient; reloadError: Error | null; onReload: () => void }
+
+function PatientEditor({ patient, reloadError, onReload }: EditorProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -38,8 +41,8 @@ function PatientEditor({ patient, onReload }: { patient: Patient; onReload: () =
   const update = useMutation({
     mutationFn: (fields: PatientFields) => patientsApi.update(patient.id, patient.version, fields),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: patientKey(patient.id) })
-      queryClient.removeQueries({ queryKey: patientListKey })
+      void queryClient.resetQueries({ queryKey: patientKey(patient.id) })
+      void queryClient.resetQueries({ queryKey: patientListKey })
     },
   })
   const conflict = update.error instanceof ApiError && update.error.status === 409
@@ -61,6 +64,7 @@ function PatientEditor({ patient, onReload }: { patient: Patient; onReload: () =
           update.isError && (
             <div role="alert" className="flex items-center gap-3">
               <span>{conflict ? t('patients.form.conflict') : saveErrorMessage(t, update.error)}</span>
+              {reloadError && <span>{errorMessage(t, reloadError)}</span>}
               {conflict && (
                 <Button type="button" variant="outline" size="sm" onClick={onReload}>
                   {t('visits.reload')}

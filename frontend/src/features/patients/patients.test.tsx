@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
@@ -493,5 +493,80 @@ describe('edit patient', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(en.errors.notFound)
     expect(screen.queryByLabelText(form.firstName)).toBeNull()
     expect(screen.queryByRole('button', { name: en.common.save })).toBeNull()
+  })
+})
+
+describe('patient form while saving or offline', () => {
+  it('locks the fields and Cancel while a save runs', async () => {
+    const { backend } = patientBackend()
+    renderApp('/patients/p1/edit')
+    await heading(en.patients.editTitle)
+    let answer: (response: Response) => void = () => {}
+    backend.routes['PUT /api/patients/p1'] = () => new Promise<Response>((resolve) => (answer = resolve))
+    type(form.firstName, 'Umar')
+    save()
+
+    await waitFor(() => expect(button(en.common.cancel).disabled).toBe(true))
+    expect(input(en.patients.allergies).closest('fieldset')?.disabled).toBe(true)
+    answer(failure(500)())
+    expect(await screen.findByRole('link', { name: en.common.cancel })).toBeTruthy()
+    expect(input(en.patients.allergies).closest('fieldset')?.disabled).toBe(false)
+  })
+
+  it('refreshes a patient page that was opened before the save finished', async () => {
+    const { backend, server } = patientBackend()
+    const history = renderWithHistory(['/patients/p1/edit'])
+    await heading(en.patients.editTitle)
+    let finish: () => void = () => {}
+    backend.routes['PUT /api/patients/p1'] = () =>
+      new Promise<Response>((resolve) => {
+        finish = () => {
+          server.patient = { ...server.patient, allergies: ['Latex'], version: 2 }
+          resolve(noContent())
+        }
+      })
+    type(en.patients.allergies, 'Latex')
+    save()
+    await waitFor(() => expect(button(en.common.saving).disabled).toBe(true))
+    act(() => history.navigate?.('/patients/p1'))
+    expect(await screen.findByText('Penicillin')).toBeTruthy()
+
+    finish()
+
+    expect(await screen.findByText('Latex')).toBeTruthy()
+    expect(screen.queryByText('Penicillin')).toBeNull()
+  })
+
+  it('keeps the form and the Reload button when Reload fails', async () => {
+    const { backend, server } = patientBackend()
+    renderApp('/patients/p1/edit')
+    await heading(en.patients.editTitle)
+    server.patient = { ...omar, version: 2 }
+    type(form.firstName, 'Umar')
+    save()
+    await screen.findByText(form.conflict)
+    const working = backend.routes['GET /api/patients/p1']
+    const reads = () => backend.calls.filter((c) => c.method === 'GET' && c.path === '/api/patients/p1').length
+    const before = reads()
+    backend.routes['GET /api/patients/p1'] = failure(500)
+    click(en.visits.reload)
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    await screen.findByText(en.login.failed)
+
+    expect(input(form.firstName).value).toBe('Umar')
+    backend.routes['GET /api/patients/p1'] = working
+    click(en.visits.reload)
+    await waitFor(() => expect(input(form.firstName).value).toBe('Omar'))
+  })
+
+  it('asks for a correct date when the typed date is incomplete', async () => {
+    patientBackend()
+    renderApp('/patients/new')
+    await heading(en.patients.new)
+    fill({ [form.dateOfBirth]: '' })
+    Object.defineProperty(input(form.dateOfBirth), 'validity', { value: { badInput: true } })
+    save()
+
+    expect(errorOf(form.dateOfBirth)).toBe(form.dateRange)
   })
 })
