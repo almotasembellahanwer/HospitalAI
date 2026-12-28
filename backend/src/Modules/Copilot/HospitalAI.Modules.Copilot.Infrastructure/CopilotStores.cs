@@ -8,7 +8,15 @@ internal sealed class AiSettingsRepository(CopilotDbContext db) : IAiSettingsRep
 {
     public Task<AiSettings> GetAsync(CancellationToken cancellationToken) => db.AiSettings.SingleAsync(cancellationToken);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        foreach (var settings in db.ChangeTracker.Entries<AiSettings>())
+        {
+            settings.State = EntityState.Modified;
+        }
+
+        return db.SaveChangesAsync(cancellationToken);
+    }
 }
 
 internal sealed class AiSettingsReadModel(CopilotDbContext db) : IAiSettingsReadModel

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 
-const model = 'unsloth/Qwen3.5-4B-GGUF'
+const models = ['unsloth/Qwen3.5-4B-GGUF', 'unsloth/stand-in-second-GGUF']
 
 function answer({ messages, response_format: format }) {
   const [system, prompt] = messages.map((message) => message.content)
@@ -17,7 +17,7 @@ createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': 'application/json' })
     response.end(JSON.stringify(body))
   }
-  if (request.url === '/v1/models') return send({ data: [{ id: model }] })
+  if (request.url === '/v1/models') return send({ data: models.map((id) => ({ id })) })
   if (request.url === '/v1/chat/completions') {
     const content = answer(JSON.parse(Buffer.concat(chunks).toString('utf8')))
     return send({ choices: [{ message: { role: 'assistant', content } }] })
