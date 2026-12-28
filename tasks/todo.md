@@ -202,8 +202,9 @@ The first module, which sets the template every other module copies.
 **Files:** `frontend/e2e/demo-flow.spec.ts`, `frontend/playwright.config.ts`, `docker-compose.e2e.yml`
 
 ### T26: README + clean-clone check  ·  S  ·  Deps: T25
-- [ ] README: what it is, an architecture diagram, prerequisites, setup (`docker compose up` + 3 run commands), demo accounts, screenshots in EN and AR
-- [ ] Verified by following the README in a fresh clone
+- [x] README: what it is, an architecture diagram, prerequisites, setup (`docker compose up` + 3 run commands), demo accounts, screenshots in EN and AR
+- [x] Docker steps verified in a fresh clone (2026-12-28), with the stand-in model
+- [ ] "Develop" steps verified in a fresh clone
 **Verify:** fresh `git clone` → follow the README → logged-in demo. Covers success criterion 11.
 **Files:** `README.md`, `docs/screenshots/*`
 
