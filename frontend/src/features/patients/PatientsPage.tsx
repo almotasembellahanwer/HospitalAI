@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/lib/errorMessage'
-import { patientsApi } from './patientsApi'
+import { patientListKey, patientsApi } from './patientsApi'
 
 export function PatientsPage() {
   const { t } = useTranslation()
   const [text, setText] = useState('')
   const [query, setQuery] = useState({ search: '', page: 1 })
   const patients = useQuery({
-    queryKey: ['patients', query],
+    queryKey: [...patientListKey, query],
     queryFn: () => patientsApi.search(query.search, query.page),
     placeholderData: keepPreviousData,
   })
@@ -26,7 +26,12 @@ export function PatientsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">{t('pages.patients')}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-xl font-semibold">{t('pages.patients')}</h1>
+        <Button asChild>
+          <Link to="/patients/new">{t('patients.new')}</Link>
+        </Button>
+      </div>
       <form role="search" onSubmit={submit} className="flex gap-2">
         <input
           type="search"

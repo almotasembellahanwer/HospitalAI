@@ -6,13 +6,13 @@ import { SummaryCard } from '@/features/copilot/SummaryCard'
 import { patientVisitsKey, visitsApi } from '@/features/visits/visitsApi'
 import { errorMessage } from '@/lib/errorMessage'
 import { formatDate } from '@/lib/formatDate'
-import { patientsApi } from './patientsApi'
+import { patientKey, patientsApi } from './patientsApi'
 
 export function PatientPage() {
   const { t, i18n } = useTranslation()
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const patient = useQuery({ queryKey: ['patient', id], queryFn: () => patientsApi.get(id) })
+  const patient = useQuery({ queryKey: patientKey(id), queryFn: () => patientsApi.get(id) })
   const visits = useQuery({ queryKey: patientVisitsKey(id), queryFn: () => visitsApi.list(id) })
   const startVisit = useMutation({
     mutationFn: () => visitsApi.create(id),
@@ -22,7 +22,7 @@ export function PatientPage() {
   if (patient.isPending) return <p role="status">{t('errors.loading')}</p>
   if (patient.isError) return <p role="alert">{errorMessage(t, patient.error)}</p>
 
-  const { firstName, lastName, mrn, dateOfBirth, sex, allergies, chronicConditions } = patient.data
+  const { firstName, lastName, mrn, dateOfBirth, sex, allergies, chronicConditions, version } = patient.data
   const list = (items: string[]) => (items.length > 0 ? items.join(i18n.language === 'ar' ? '، ' : ', ') : t('patients.none'))
 
   return (
@@ -38,9 +38,14 @@ export function PatientPage() {
             <bdi>{mrn}</bdi> · {t(`patients.sex.${sex}`)} · {formatDate(dateOfBirth, i18n.language)}
           </p>
         </div>
-        <Button onClick={() => startVisit.mutate()} disabled={startVisit.isPending}>
-          {t('visits.start')}
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link to={`/patients/${id}/edit`}>{t('patients.edit')}</Link>
+          </Button>
+          <Button onClick={() => startVisit.mutate()} disabled={startVisit.isPending}>
+            {t('visits.start')}
+          </Button>
+        </div>
       </header>
       {startVisit.isError && <p role="alert">{errorMessage(t, startVisit.error)}</p>}
 
@@ -59,7 +64,7 @@ export function PatientPage() {
         </div>
       </dl>
 
-      <SummaryCard patientId={id} />
+      <SummaryCard patientId={id} patientVersion={version} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">{t('visits.history')}</h2>

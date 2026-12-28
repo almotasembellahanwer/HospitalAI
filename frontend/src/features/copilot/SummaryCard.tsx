@@ -8,14 +8,14 @@ import type { AiJobProgress } from './aiJobs'
 import { AiJobStatus } from './AiJobStatus'
 import { copilotApi, patientSummaryKey } from './copilotApi'
 
-export function SummaryCard({ patientId }: { patientId: string }) {
+export function SummaryCard({ patientId, patientVersion }: { patientId: string; patientVersion: number }) {
   const { t } = useTranslation()
   // The server writes the summary in the saved language, so the summary is cached per language.
   const language = useMe().data?.preferredLanguage
   const [progress, setProgress] = useState<AiJobProgress | null>(null)
   const refresh = useRef(false)
   const summary = useQuery({
-    queryKey: [...patientSummaryKey(patientId), language],
+    queryKey: [...patientSummaryKey(patientId), patientVersion, language],
     queryFn: () => {
       const fresh = refresh.current
       refresh.current = false

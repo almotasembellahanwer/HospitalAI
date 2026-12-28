@@ -31,6 +31,7 @@
     "notFound": "Not found.",
     "tooManyRequests": "Too many attempts. Wait a few minutes and try again."
   },
+  "common": { "save": "Save", "saving": "Saving...", "cancel": "Cancel" },
   "patients": {
     "search": "Search by name or MRN",
     "searchSubmit": "Search",
@@ -41,7 +42,25 @@
     "allergies": "Allergies",
     "conditions": "Chronic conditions",
     "none": "None recorded",
-    "sex": { "Male": "Male", "Female": "Female" }
+    "sex": { "Male": "Male", "Female": "Female" },
+    "new": "New patient",
+    "edit": "Edit",
+    "editTitle": "Edit patient",
+    "form": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "dateOfBirth": "Date of birth",
+      "sex": "Sex",
+      "phone": "Phone (optional)",
+      "onePerLine": "One per line",
+      "required": "This field is required.",
+      "nameTooLong": "Use at most 100 characters.",
+      "dateRange": "Enter a date from the last 120 years, not in the future.",
+      "phoneInvalid": "Use 7 to 20 characters: digits 0-9, +, spaces and dashes.",
+      "listInvalid": "At most 20 lines of up to 100 characters each.",
+      "refused": "The server did not accept these values. Check the fields.",
+      "conflict": "This patient changed in another window. Reload to see the latest details; your changes will be lost."
+    }
   },
   "visits": {
     "start": "Start visit",
