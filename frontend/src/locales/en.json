@@ -77,5 +77,18 @@
     "drafting": "Drafting the note. This can take a minute or two...",
     "badge": "AI draft",
     "confirmOverwrite": "Replace the current SOAP text with an AI draft?"
+  },
+  "aiSettings": {
+    "inUse": "In use",
+    "provider": "Provider",
+    "model": "Model",
+    "chooseModel": "Choose a model",
+    "save": "Save",
+    "saving": "Saving...",
+    "saved": "Saved.",
+    "unavailable": "unavailable",
+    "noModels": "This provider has no models.",
+    "modelNotAvailable": "This model is not available right now.",
+    "modelNotOffered": "This model is no longer offered. Choose another one."
   }
 }

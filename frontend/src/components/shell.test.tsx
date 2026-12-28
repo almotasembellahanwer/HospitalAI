@@ -20,6 +20,16 @@ afterEach(() => {
 })
 
 const nav = () => screen.getByRole('navigation')
+
+function adminBackend() {
+  const backend = createBackend(admin)
+  backend.routes['GET /api/admin/ai/settings'] = () =>
+    Response.json({ provider: 'unsloth', model: 'm', updatedById: null, updatedAt: '2026-06-15T12:00:00Z' })
+  backend.routes['GET /api/admin/ai/providers'] = () =>
+    Response.json([{ provider: 'unsloth', available: true, models: ['m'] }])
+  return backend
+}
+
 const languageCalls = (calls: { method: string; path: string }[]) =>
   calls.filter((c) => c.method === 'PUT' && c.path === '/api/auth/me/language')
 
@@ -33,7 +43,7 @@ describe('sidebar by role', () => {
   })
 
   it('shows admin items only to an Admin', async () => {
-    createBackend(admin)
+    adminBackend()
     renderApp('/admin/ai-settings')
     await screen.findByRole('heading', { name: 'AI settings' })
     expect(nav().textContent).toContain('AI settings')
@@ -41,7 +51,8 @@ describe('sidebar by role', () => {
   })
 
   it('shows the new role sidebar after another user logs in on the same browser', async () => {
-    const backend = createBackend(doctor)
+    const backend = adminBackend()
+    backend.session = doctor
     backend.routes['POST /api/auth/login'] = () => {
       backend.session = admin
       return new Response(null, { status: 204 })
@@ -68,14 +79,14 @@ describe('role-gated routes', () => {
   })
 
   it('redirects an Admin opening a Doctor page to the AI settings page with a notice', async () => {
-    createBackend(admin)
+    adminBackend()
     renderApp('/patients')
     expect(await screen.findByRole('heading', { name: 'AI settings' })).toBeTruthy()
     expect(screen.getByText('You do not have access to this page.')).toBeTruthy()
   })
 
   it('sends an unknown path to the role home', async () => {
-    createBackend(admin)
+    adminBackend()
     renderApp('/nowhere')
     expect(await screen.findByRole('heading', { name: 'AI settings' })).toBeTruthy()
   })

@@ -95,7 +95,7 @@ jobs:
         working-directory: frontend
         run: |
           source ../.env
-          E2E_DOCTOR_PASSWORD="$SEED_DOCTOR_PASSWORD" npx playwright test
+          E2E_DOCTOR_PASSWORD="$SEED_DOCTOR_PASSWORD" E2E_ADMIN_PASSWORD="$SEED_ADMIN_PASSWORD" npx playwright test
       - if: failure()
         run: docker compose logs --tail 50
       - if: failure()

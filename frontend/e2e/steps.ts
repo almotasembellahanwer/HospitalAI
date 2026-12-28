@@ -5,11 +5,15 @@ import en from '../src/locales/en.json' with { type: 'json' }
 export { ar, en }
 export const aiTimeout = 5 * 60_000
 
-export async function signIn(page: Page) {
-  const password = process.env.E2E_DOCTOR_PASSWORD
-  if (!password) throw new Error('Set E2E_DOCTOR_PASSWORD to the doctor password of the running system')
+export const signIn = (page: Page) => signInAs(page, 'doctor@hospital.local', 'E2E_DOCTOR_PASSWORD')
+
+export const signInAsAdmin = (page: Page) => signInAs(page, 'admin@hospital.local', 'E2E_ADMIN_PASSWORD')
+
+async function signInAs(page: Page, email: string, passwordVariable: string) {
+  const password = process.env[passwordVariable]
+  if (!password) throw new Error(`Set ${passwordVariable} to the password of ${email} on the running system`)
   await page.goto('/login')
-  await page.getByLabel(en.login.email).fill('doctor@hospital.local')
+  await page.getByLabel(en.login.email).fill(email)
   await page.getByLabel(en.login.password).fill(password)
   await page.getByRole('button', { name: en.login.submit }).click()
   await expect(page.getByRole('navigation')).toBeVisible()
