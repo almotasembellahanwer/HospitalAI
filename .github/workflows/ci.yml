@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml
+      COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml:docker-compose.e2e.yml
     steps:
       - uses: actions/checkout@v5
       - name: Create throwaway passwords
@@ -81,5 +81,25 @@ jobs:
             http://localhost:8088/api/auth/login > /dev/null
           for i in $(seq 9); do curl -sSf -b cookies http://localhost:8088/api/patients > /dev/null; done
           test "$(docker compose logs gateway | grep 'GET /api/patients 200' | grep -o 'upstream=[^ ]*' | sort -u | wc -l)" -eq 3
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Use the app in a browser
+        working-directory: frontend
+        run: |
+          source ../.env
+          E2E_DOCTOR_PASSWORD="$SEED_DOCTOR_PASSWORD" npx playwright test
       - if: failure()
         run: docker compose logs --tail 50
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-report
+          path: frontend/playwright-report

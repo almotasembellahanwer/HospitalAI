@@ -195,10 +195,11 @@ The first module, which sets the template every other module copies.
 ## Phase 4: Ship the demo
 
 ### T25: Playwright E2E demo flow  ·  M  ·  Deps: T22, T23, T20
-- [ ] One spec: doctor logs in → opens a seeded patient → summary shown → new visit → rough notes → AI draft → edit → sign → read-only; admin switches model → next draft's audit row shows the new model
-- [ ] Runs against real services, with a test-only AI stub mode so CI doesn't need Ollama
+- [x] Doctor logs in → opens a seeded patient → summary shown → new visit → rough notes → AI draft → edit → sign → read-only; also a patient without visits, and Arabic
+- [ ] Admin switches model → next draft's audit row shows the new model (waits for the AI settings screen, T20; covered by API tests)
+- [x] Runs against real services. CI replaces only the model server, with `frontend/e2e/model-server.mjs`, so the AI service has no test code
 **Verify:** `npx playwright test` green, both with live qwen and in stub mode
-**Files:** `frontend/e2e/demo-flow.spec.ts`, `frontend/playwright.config.ts`, `ai-service/app/providers/stub.py`
+**Files:** `frontend/e2e/demo-flow.spec.ts`, `frontend/playwright.config.ts`, `docker-compose.e2e.yml`
 
 ### T26: README + clean-clone check  ·  S  ·  Deps: T25
 - [ ] README: what it is, an architecture diagram, prerequisites, setup (`docker compose up` + 3 run commands), demo accounts, screenshots in EN and AR

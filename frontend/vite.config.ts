@@ -10,5 +10,5 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:5080', changeOrigin: true } },
   },
-  test: { environment: 'jsdom', globals: false },
+  test: { environment: 'jsdom', globals: false, include: ['src/**/*.test.{ts,tsx}'] },
 })

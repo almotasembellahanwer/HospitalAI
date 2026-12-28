@@ -146,7 +146,7 @@ npm run dev                                   # :5173, proxies /api → :5080
 npm run test
 npm run lint
 npm run build
-npx playwright test                           # E2E demo flow (needs all services running)
+E2E_DOCTOR_PASSWORD=<password> npm run e2e    # browser test of the demo flow, against the Docker setup on :8088
 ```
 
 ## Project Structure

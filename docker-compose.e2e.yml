@@ -1,0 +1,23 @@
+services:
+  model-server:
+    image: node:24-alpine
+    command: ["node", "/model-server.mjs"]
+    init: true
+    volumes:
+      - ./frontend/e2e/model-server.mjs:/model-server.mjs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/v1/models"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  prepare:
+    environment:
+      Seed__DemoData: "true"
+
+  ai-service:
+    environment:
+      UNSLOTH_URL: http://model-server:8081
+    depends_on:
+      model-server:
+        condition: service_healthy
