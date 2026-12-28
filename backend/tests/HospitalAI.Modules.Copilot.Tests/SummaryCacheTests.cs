@@ -70,6 +70,23 @@ public sealed class SummaryCacheTests : IClassFixture<CopilotFixture>
         Assert.Equal(2, sent.RootElement.GetProperty("visits").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("allergies")]
+    [InlineData("chronicConditions")]
+    [InlineData("age")]
+    [InlineData("sex")]
+    public async Task Changing_clinical_facts_of_the_patient_makes_the_stored_summary_unusable(string fact)
+    {
+        var patientId = await PatientWithSignedVisitAsync();
+        await SummaryAsync(patientId);
+
+        await UpdatePatientAsync(patientId, fact);
+        await SummaryAsync(patientId);
+        await SummaryAsync(patientId);
+
+        Assert.Equal(2, SummaryCalls);
+    }
+
     [Fact]
     public async Task Each_language_has_its_own_summary()
     {
@@ -190,6 +207,24 @@ public sealed class SummaryCacheTests : IClassFixture<CopilotFixture>
             Ct)).EnsureSuccessStatusCode();
         version = (await VisitAsync(visitId)).GetProperty("version").GetUInt32();
         (await _api.Doctor.PostAsJsonAsync(Url($"/api/visits/{visitId}/sign"), new { version }, Ct)).EnsureSuccessStatusCode();
+    }
+
+    private async Task UpdatePatientAsync(Guid patientId, string fact)
+    {
+        var patient = await _api.Doctor.GetFromJsonAsync<JsonElement>(Url($"/api/patients/{patientId}"), Ct);
+        (await _api.Doctor.PutAsJsonAsync(
+            Url($"/api/patients/{patientId}"),
+            new
+            {
+                version = patient.GetProperty("version").GetUInt32(),
+                firstName = patient.GetProperty("firstName").GetString(),
+                lastName = patient.GetProperty("lastName").GetString(),
+                dateOfBirth = fact == "age" ? "1980-03-04" : patient.GetProperty("dateOfBirth").GetString(),
+                sex = fact == "sex" ? "Male" : patient.GetProperty("sex").GetString(),
+                allergies = fact == "allergies" ? new[] { "Latex" } : [],
+                chronicConditions = fact == "chronicConditions" ? new[] { "Asthma" } : [],
+            },
+            Ct)).EnsureSuccessStatusCode();
     }
 
     private Task<JsonElement> VisitAsync(Guid id) => _api.Doctor.GetFromJsonAsync<JsonElement>(Url($"/api/visits/{id}"), Ct);

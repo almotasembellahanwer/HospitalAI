@@ -26,7 +26,8 @@ internal sealed class PatientReadModel(PatientsDbContext db) : IPatientReadModel
                 row.Phone,
                 row.Allergies,
                 row.ChronicConditions,
-                row.CreatedAt);
+                row.CreatedAt,
+                row.Version);
     }
 
     public async Task<(IReadOnlyList<PatientListItemDto> Items, int Total)> SearchAsync(

@@ -25,6 +25,7 @@ public sealed class Patient : Entity
     public string[] Allergies { get; private set; } = [];
     public string[] ChronicConditions { get; private set; } = [];
     public DateTimeOffset CreatedAt { get; private set; }
+    public uint Version { get; private set; }
 
     public static string FormatMrn(long number) => $"MRN-{number:D6}";
 
@@ -50,6 +51,17 @@ public sealed class Patient : Entity
             ChronicConditions = [.. chronicConditions],
             CreatedAt = createdAt,
         };
+
+    public void Update(PatientDetails details)
+    {
+        FirstName = details.FirstName;
+        LastName = details.LastName;
+        DateOfBirth = details.DateOfBirth;
+        Sex = details.Sex;
+        Phone = details.Phone;
+        Allergies = [.. details.Allergies];
+        ChronicConditions = [.. details.ChronicConditions];
+    }
 
     public static int AgeYearsOn(DateOnly dateOfBirth, DateOnly today)
     {

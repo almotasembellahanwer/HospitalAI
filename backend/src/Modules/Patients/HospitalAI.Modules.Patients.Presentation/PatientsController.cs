@@ -19,6 +19,16 @@ public sealed record CreatePatientRequest(
 
 public sealed record CreatedPatientResponse(Guid Id);
 
+public sealed record UpdatePatientRequest(
+    uint? Version,
+    string? FirstName,
+    string? LastName,
+    DateOnly? DateOfBirth,
+    string? Sex,
+    string? Phone,
+    IReadOnlyList<string?>? Allergies,
+    IReadOnlyList<string?>? ChronicConditions);
+
 [ApiController]
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "MVC action")]
 [Route("api/patients")]
@@ -61,4 +71,23 @@ public sealed class PatientsController : ControllerBase
         [FromServices] IQueryHandler<GetPatientQuery, PatientDto> getPatient,
         CancellationToken cancellationToken) =>
         (await getPatient.Handle(new GetPatientQuery(id), cancellationToken)).ToHttpResult();
+
+    [HttpPut("{id:guid}")]
+    public async Task<IResult> Update(
+        Guid id,
+        UpdatePatientRequest request,
+        [FromServices] ICommandHandler<UpdatePatientCommand> updatePatient,
+        CancellationToken cancellationToken) =>
+        (await updatePatient.Handle(
+            new UpdatePatientCommand(
+                id,
+                request.Version,
+                request.FirstName,
+                request.LastName,
+                request.DateOfBirth,
+                request.Sex,
+                request.Phone,
+                request.Allergies,
+                request.ChronicConditions),
+            cancellationToken)).ToHttpResult();
 }

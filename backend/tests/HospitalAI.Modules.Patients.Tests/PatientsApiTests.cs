@@ -336,13 +336,262 @@ public sealed class PatientsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Update_replaces_the_record_and_get_the_list_and_the_clinical_context_show_the_new_values()
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+
+        var response = await UpdateAsync(id, Edit(
+            VersionOf(created),
+            ("firstName", "  Lina "),
+            ("lastName", $"Updated{id:N}"),
+            ("dateOfBirth", "1986-06-15"),
+            ("sex", "Male"),
+            ("phone", " 7654321 "),
+            ("allergies", new[] { " Latex " }),
+            ("chronicConditions", new[] { "Diabetes" })));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var body = await ReadAsync(id);
+        Assert.Equal("Lina", body.GetProperty("firstName").GetString());
+        Assert.Equal($"Updated{id:N}", body.GetProperty("lastName").GetString());
+        Assert.Equal("1986-06-15", body.GetProperty("dateOfBirth").GetString());
+        Assert.Equal("Male", body.GetProperty("sex").GetString());
+        Assert.Equal("7654321", body.GetProperty("phone").GetString());
+        Assert.Equal(["Latex"], Strings(body, "allergies"));
+        Assert.Equal(["Diabetes"], Strings(body, "chronicConditions"));
+
+        var list = await ReadJson(await api.Doctor.GetAsync(new Uri($"/api/patients?search=Updated{id:N}", UriKind.Relative), Ct));
+        Assert.Equal("Lina", Assert.Single(list.GetProperty("items").EnumerateArray()).GetProperty("firstName").GetString());
+
+        var context = (await Module().GetClinicalContextAsync(id, Ct)).Value;
+        Assert.Equal("Male", context.Sex);
+        Assert.Equal(["Latex"], context.Allergies);
+        Assert.Equal(["Diabetes"], context.ChronicConditions);
+    }
+
+    [Fact]
+    public async Task Update_never_changes_the_mrn_the_id_or_the_created_date()
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+
+        var response = await UpdateAsync(id, Edit(
+            VersionOf(created),
+            ("firstName", "Lina"),
+            ("mrn", "MRN-999999"),
+            ("id", Guid.NewGuid()),
+            ("createdAt", "2000-01-01T00:00:00Z")));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var body = await ReadAsync(id);
+        Assert.Equal(id, body.GetProperty("id").GetGuid());
+        Assert.Equal(created.GetProperty("mrn").GetString(), body.GetProperty("mrn").GetString());
+        Assert.Equal(created.GetProperty("createdAt").GetDateTimeOffset(), body.GetProperty("createdAt").GetDateTimeOffset());
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidValues))]
+    public async Task Update_applies_the_same_field_rules_as_create_and_saves_nothing(string field, object? value)
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+
+        var response = await UpdateAsync(id, Edit(VersionOf(created), (field, value)));
+        var create = await api.Doctor.PostAsJsonAsync(PatientsUri, Valid((field, value)), Ct);
+
+        await AssertBadRequestNaming(response, field);
+        Assert.Equal(
+            (await ReadJson(create)).GetProperty("errors").GetRawText(),
+            (await ReadJson(response)).GetProperty("errors").GetRawText());
+        Assert.Equal(created.GetRawText(), (await ReadAsync(id)).GetRawText());
+    }
+
+    public static TheoryData<string, object?> InvalidValues => new()
+    {
+        { "firstName", null },
+        { "firstName", "   " },
+        { "firstName", new string('a', 101) },
+        { "lastName", "" },
+        { "lastName", new string('a', 101) },
+        { "dateOfBirth", null },
+        { "dateOfBirth", Iso(PatientsHostFactory.Today.AddDays(1)) },
+        { "dateOfBirth", Iso(PatientsHostFactory.Today.AddYears(-120).AddDays(-1)) },
+        { "sex", "male" },
+        { "phone", "123456" },
+        { "phone", "123456789012345678901" },
+        { "phone", "12345ab" },
+        { "allergies", Enumerable.Repeat("x", 21).ToArray() },
+        { "allergies", new[] { new string('x', 101) } },
+        { "allergies", new[] { "ok", "  " } },
+        { "chronicConditions", Enumerable.Repeat("x", 21).ToArray() },
+        { "chronicConditions", new[] { new string('x', 101) } },
+        { "chronicConditions", new string?[] { "ok", null } },
+    };
+
+    [Fact]
+    public async Task Update_names_every_wrong_field_at_once()
+    {
+        var created = await CreateAndRead(Valid());
+
+        var response = await UpdateAsync(created.GetProperty("id").GetGuid(), Edit(
+            VersionOf(created), ("firstName", ""), ("lastName", ""), ("sex", "x"), ("phone", "abc"), ("dateOfBirth", null)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await ReadJson(response)).GetProperty("errors");
+        foreach (var field in new[] { "firstName", "lastName", "sex", "phone", "dateOfBirth" })
+        {
+            Assert.True(HasError(errors, field), field);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Update_clears_phone_and_lists_that_are_left_out_or_empty(bool leftOut)
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+        var request = Edit(VersionOf(created), ("phone", ""), ("allergies", Array.Empty<string>()), ("chronicConditions", Array.Empty<string>()));
+        if (leftOut)
+        {
+            request.Remove("phone");
+            request.Remove("allergies");
+            request.Remove("chronicConditions");
+        }
+
+        var response = await UpdateAsync(id, request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var body = await ReadAsync(id);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("phone").ValueKind);
+        Assert.Empty(Strings(body, "allergies"));
+        Assert.Empty(Strings(body, "chronicConditions"));
+    }
+
+    [Fact]
+    public async Task Update_with_the_same_values_and_the_current_version_changes_nothing()
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+
+        var response = await UpdateAsync(id, Edit(VersionOf(created)));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(created.GetRawText(), (await ReadAsync(id)).GetRawText());
+    }
+
+    [Fact]
+    public async Task Update_without_a_version_returns_400()
+    {
+        var created = await CreateAndRead(Valid());
+        var request = Edit(0);
+        request.Remove("version");
+
+        var response = await UpdateAsync(created.GetProperty("id").GetGuid(), request);
+
+        await AssertBadRequestNaming(response, "version");
+    }
+
+    [Fact]
+    public async Task Update_with_an_old_version_is_a_stale_conflict_and_changes_nothing()
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+        var request = Edit(VersionOf(created), ("allergies", new[] { "Latex" }));
+        Assert.Equal(HttpStatusCode.NoContent, (await UpdateAsync(id, request)).StatusCode);
+        var current = await ReadAsync(id);
+        Assert.NotEqual(VersionOf(created), VersionOf(current));
+
+        var repeated = await UpdateAsync(id, request);
+        var other = await UpdateAsync(id, Edit(VersionOf(created), ("firstName", "Lost")));
+
+        foreach (var response in new[] { repeated, other })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("patients.stale", (await ReadJson(response)).GetProperty("code").GetString());
+        }
+
+        Assert.Equal(current.GetRawText(), (await ReadAsync(id)).GetRawText());
+    }
+
+    [Fact]
+    public async Task Of_many_updates_at_once_exactly_one_wins()
+    {
+        for (var round = 0; round < 3; round++)
+        {
+            var created = await CreateAndRead(Valid());
+            var id = created.GetProperty("id").GetGuid();
+
+            var responses = await Task.WhenAll(Enumerable.Range(0, 8)
+                .Select(i => UpdateAsync(id, Edit(VersionOf(created), ("firstName", $"Name {i}")))));
+
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
+            Assert.Equal(7, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        }
+    }
+
+    [Fact]
+    public async Task Update_of_an_unknown_id_or_one_that_is_not_a_guid_returns_404()
+    {
+        var unknown = await UpdateAsync(Guid.NewGuid(), Edit(1));
+        var notAGuid = await api.Doctor.PutAsJsonAsync(new Uri("/api/patients/not-a-guid", UriKind.Relative), Edit(1), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal("patients.not_found", (await ReadJson(unknown)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, notAGuid.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_checks_fields_before_the_patient_and_the_patient_before_the_version()
+    {
+        var invalidAndUnknown = await UpdateAsync(Guid.NewGuid(), Edit(1, ("firstName", "")));
+        var created = await CreateAndRead(Valid());
+        var invalidAndStale = await UpdateAsync(created.GetProperty("id").GetGuid(), Edit(VersionOf(created) + 1, ("firstName", "")));
+        var unknownAndStale = await UpdateAsync(Guid.NewGuid(), Edit(VersionOf(created) + 1));
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalidAndUnknown.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidAndStale.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknownAndStale.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_returns_a_version_that_is_different_after_each_change()
+    {
+        var created = await CreateAndRead(Valid());
+        var id = created.GetProperty("id").GetGuid();
+        var versions = new List<uint> { VersionOf(created) };
+
+        foreach (var name in new[] { "Lina", "Sara" })
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await UpdateAsync(id, Edit(versions[^1], ("firstName", name)))).StatusCode);
+            versions.Add(VersionOf(await ReadAsync(id)));
+        }
+
+        Assert.Equal(3, versions.Distinct().Count());
+    }
+
+    private Task<HttpResponseMessage> UpdateAsync(Guid id, Dictionary<string, object?> request) =>
+        api.Doctor.PutAsJsonAsync(new Uri($"/api/patients/{id}", UriKind.Relative), request, Ct);
+
+    private async Task<JsonElement> ReadAsync(Guid id) =>
+        await ReadJson(await api.Doctor.GetAsync(new Uri($"/api/patients/{id}", UriKind.Relative), Ct));
+
+    private static uint VersionOf(JsonElement patient) => patient.GetProperty("version").GetUInt32();
+
+    private static Dictionary<string, object?> Edit(uint version, params (string Key, object? Value)[] overrides) =>
+        Valid([("version", version), .. overrides]);
+
+    [Fact]
     public async Task Without_a_cookie_every_route_returns_401_problem_details()
     {
         var post = await api.Anonymous.PostAsJsonAsync(PatientsUri, Valid(), Ct);
         var invalid = await api.Anonymous.PostAsync(PatientsUri, new StringContent("{", Encoding.UTF8, "application/json"), Ct);
         var get = await api.Anonymous.GetAsync(new Uri($"/api/patients/{Guid.NewGuid()}", UriKind.Relative), Ct);
 
-        foreach (var response in new[] { post, invalid, get })
+        var put = await api.Anonymous.PutAsJsonAsync(new Uri($"/api/patients/{Guid.NewGuid()}", UriKind.Relative), Edit(1), Ct);
+
+        foreach (var response in new[] { post, invalid, get, put })
         {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -357,7 +606,11 @@ public sealed class PatientsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var malformed = await api.Admin.PostAsync(PatientsUri, new StringContent("{", Encoding.UTF8, "application/json"), Ct);
         var get = await api.Admin.GetAsync(new Uri($"/api/patients/{Guid.NewGuid()}", UriKind.Relative), Ct);
 
-        foreach (var response in new[] { post, invalid, malformed, get })
+        var putUri = new Uri($"/api/patients/{Guid.NewGuid()}", UriKind.Relative);
+        var put = await api.Admin.PutAsJsonAsync(putUri, Edit(1), Ct);
+        var invalidPut = await api.Admin.PutAsJsonAsync(putUri, Valid(("firstName", ""), ("sex", "x")), Ct);
+
+        foreach (var response in new[] { post, invalid, malformed, get, put, invalidPut })
         {
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
             Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);

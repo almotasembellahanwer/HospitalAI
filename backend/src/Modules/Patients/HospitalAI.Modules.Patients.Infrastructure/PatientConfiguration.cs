@@ -21,5 +21,6 @@ internal sealed class PatientConfiguration : IEntityTypeConfiguration<Patient>
         builder.Property(p => p.Allergies).IsRequired();
         builder.Property(p => p.ChronicConditions).IsRequired();
         builder.Property(p => p.CreatedAt).IsRequired();
+        builder.Property(p => p.Version).IsRowVersion();
     }
 }

@@ -32,7 +32,7 @@ public class PatientsStartupTests(PostgresFixture postgres) : IClassFixture<Post
         await using var second = new PatientsHostFactory(connectionString);
         second.CreateClient();
 
-        Assert.Equal(1L, await Scalar(connectionString, "SELECT count(*) FROM patients.\"__EFMigrationsHistory\""));
+        Assert.Equal(2L, await Scalar(connectionString, "SELECT count(*) FROM patients.\"__EFMigrationsHistory\""));
     }
 
     [Fact]

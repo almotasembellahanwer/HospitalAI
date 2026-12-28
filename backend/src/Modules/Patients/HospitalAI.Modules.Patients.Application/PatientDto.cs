@@ -10,4 +10,5 @@ public sealed record PatientDto(
     string? Phone,
     IReadOnlyList<string> Allergies,
     IReadOnlyList<string> ChronicConditions,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    uint Version);
