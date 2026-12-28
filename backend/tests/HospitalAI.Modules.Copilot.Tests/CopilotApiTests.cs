@@ -188,6 +188,44 @@ public sealed class CopilotApiTests : IClassFixture<CopilotFixture>
         Assert.Equal(("ollama", "other:1b"), (audit.Provider, audit.Model));
     }
 
+    [Fact]
+    public async Task Saves_at_once_store_the_provider_and_model_of_one_of_them()
+    {
+        (string Provider, string Model)[] choices = [("unsloth", "unsloth/Qwen3.5-4B-GGUF"), ("ollama", "other:1b")];
+        try
+        {
+            for (var round = 0; round < 20; round++)
+            {
+                _api.Ai.Override = null;
+                Assert.Equal(HttpStatusCode.NoContent, (await PutSettingsAsync("ollama", "qwen2.5:7b")).StatusCode);
+
+                var arrived = 0;
+                var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _api.Ai.Override = async cancellationToken =>
+                {
+                    if (Interlocked.Increment(ref arrived) == choices.Length)
+                    {
+                        both.SetResult();
+                    }
+
+                    await both.Task.WaitAsync(cancellationToken);
+                    return StubAiService.Json(StubAiService.ProvidersJson);
+                };
+
+                var saves = await Task.WhenAll(choices.Select(c => PutSettingsAsync(c.Provider, c.Model)));
+
+                Assert.All(saves, save => Assert.Equal(HttpStatusCode.NoContent, save.StatusCode));
+                var settings = await _api.Admin.GetFromJsonAsync<JsonElement>(Url("/api/admin/ai/settings"), Ct);
+                Assert.Contains((settings.GetProperty("provider").GetString()!, settings.GetProperty("model").GetString()!), choices);
+            }
+        }
+        finally
+        {
+            _api.Ai.Override = null;
+            await PutSettingsAsync("unsloth", "unsloth/Qwen3.5-4B-GGUF");
+        }
+    }
+
     [Theory]
     [InlineData("ollama", "not-installed", HttpStatusCode.BadRequest)]
     [InlineData("ollama", "unsloth/Qwen3.5-4B-GGUF", HttpStatusCode.BadRequest)]

@@ -34,7 +34,10 @@ public sealed class StubAiService : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath;
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-        Sent.Add(new SentRequest(path, request.Headers.GetValues("X-Api-Key").Single(), body));
+        lock (Sent)
+        {
+            Sent.Add(new SentRequest(path, request.Headers.GetValues("X-Api-Key").Single(), body));
+        }
 
         if (Override is not null)
         {
