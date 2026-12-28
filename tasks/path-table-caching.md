@@ -6,7 +6,7 @@
 | Regenerate | model asked again; the new summary replaces the stored one | `SummaryCacheTests`, `visits.test.tsx` |
 | Visit signed | stored summary not reused | `SummaryCacheTests` |
 | Language or model changed | stored summary not reused; each language keeps its own | `SummaryCacheTests` |
-| Allergies, conditions or age changed | stored summary not reused | not covered by its own test: part of the same hash; no edit endpoint exists yet |
+| Allergies, conditions, sex or age changed | stored summary not reused | `SummaryCacheTests` |
 | Two requests waiting for one patient | one model call | `SummaryCacheTests` |
 | Summary failed | not stored | `SummaryCacheTests` |
 | User read repeatedly | served from the cache for at most 60 seconds | `UserCacheTests` |

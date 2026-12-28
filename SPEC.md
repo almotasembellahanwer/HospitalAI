@@ -62,14 +62,14 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | Database | PostgreSQL 17 (Docker) |
 | Job queue and caches | Redis 8 (Docker), StackExchange.Redis |
 | Production (steps 2 to 6) | Redis (job queue, cache, rate-limit counters), shared Data Protection keys on a volume, Nginx (load balancer), OpenTelemetry (traces and metrics), k6 (load tests) |
-| Tests | xUnit + WebApplicationFactory + Testcontainers, NetArchTest (architecture rules); pytest + respx; Vitest + Testing Library; Playwright (1 E2E) |
+| Tests | xUnit + WebApplicationFactory + Testcontainers, NetArchTest (architecture rules); pytest + respx; Vitest + Testing Library; Playwright (E2E) |
 
 ## Data Model
 
 | Module · Entity | Key fields |
 |---|---|
 | identity · `User` | Email, FullName, Role (`Admin` \| `Doctor`), PreferredLanguage (`en` \| `ar`), IsActive |
-| patients · `Patient` | Id, Mrn (unique, generated), FirstName, LastName, DateOfBirth, Sex, Phone, Allergies, ChronicConditions, CreatedAt |
+| patients · `Patient` | Id, Mrn (unique, generated), FirstName, LastName, DateOfBirth, Sex, Phone, Allergies, ChronicConditions, CreatedAt, Version (`xmin`) |
 | clinical · `Appointment` | Id, PatientId, DoctorId, ScheduledAt, Reason, Status (`Scheduled` \| `Completed` \| `Cancelled`) |
 | clinical · `VisitNote` | Id, PatientId, DoctorId, AppointmentId?, RawNotes, Subjective, Objective, Assessment, Plan, Status (`Draft` \| `Signed`), AiDrafted (bool), AiModel?, CreatedAt, SignedAt?, Version (`xmin`) |
 | copilot · `AiSettings` | Single row: Provider, Model, UpdatedById, UpdatedAt |
@@ -84,7 +84,7 @@ Build order: shared kernel + identity, with ai-service in parallel → patients 
 | Method & route | Role | Purpose |
 |---|---|---|
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/me/language` | any | Session and language preference |
-| `GET /api/patients?search=&page=` · `GET /api/patients/{id}` · `POST /api/patients` · `PUT /api/patients/{id}` | Doctor | Patients |
+| `GET /api/patients?search=&page=` · `GET /api/patients/{id}` · `POST /api/patients` · `PUT /api/patients/{id}` (needs the `version` from GET; 409 `patients.stale` when the patient changed since) | Doctor | Patients |
 | `GET /api/appointments?date=&doctorId=` · `POST /api/appointments` · `PATCH /api/appointments/{id}/status` | Doctor | Appointments |
 | `GET /api/patients/{id}/visits` · `GET /api/visits/{id}` · `POST /api/visits` · `PUT /api/visits/{id}` · `POST /api/visits/{id}/sign` | Doctor | Visit notes. Signed notes return `409` on edit. `PUT` and `sign` carry the `version` the doctor last read; a stale one returns `409`. |
 | `POST /api/patients/{id}/ai/summary` | Doctor | Queues a history summary: `202 { jobId }`. The job's result is `{ summary, visitsUsed, model }`. With no signed visits, `summary` is `null`, `visitsUsed` is 0, and no AI call is made; the UI shows the translated "No prior visits". A stored summary comes back as a job that is already completed; `?refresh=true` asks the model again. |
@@ -146,7 +146,7 @@ npm run dev                                   # :5173, proxies /api → :5080
 npm run test
 npm run lint
 npm run build
-E2E_DOCTOR_PASSWORD=<password> npm run e2e    # browser test of the demo flow, against the Docker setup on :8088
+E2E_DOCTOR_PASSWORD=<password> E2E_ADMIN_PASSWORD=<password> npm run e2e    # browser tests, against the Docker setup on :8088
 ```
 
 ## Project Structure
@@ -272,7 +272,7 @@ class LLMProvider(Protocol):
 | Architecture | NetArchTest: layer direction inside each module; modules reference only other modules' `Contracts`; Domain has no EF Core or ASP.NET references; command handlers don't use `AsNoTracking`, query handlers don't call `SaveChanges` | — | — |
 | Unit | Domain rules (signing, status transitions) | Prompt building, schema validation, retry-on-invalid | Components with logic (SOAP editor, model picker) |
 | Integration | Controllers via WebApplicationFactory + Testcontainers Postgres, with a **fake AI client** | Routers via FastAPI TestClient, model servers mocked with respx | — |
-| E2E | — | — | 1 Playwright test: the full demo flow (success criteria 1–4) |
+| E2E | — | — | Playwright: the full demo flow, creating and editing a patient, and switching the AI model (success criteria 1–4) |
 
 - AI tests never depend on real model output. The real model is checked by one manual smoke test per prompt change.
 - Every endpoint has tests for authorization (wrong role → 403) and validation.
@@ -318,7 +318,7 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 - Billing, pharmacy, labs, beds, staff scheduling, and a receptionist role: these are the full HMS core.
 - Multi-tenancy, HIPAA/GDPR certification, and real patient data.
 - Microservice extraction, an outbox, and an API gateway: the module boundaries are designed for this, but none is needed while there's one deployable (see ADR-0001).
-- For now: the appointments, user management, and admin AI settings screens. Model switching works through the API.
+- For now: the appointments and user management screens.
 - Separate read databases or projections: CQRS stays in code until a measured read-performance problem justifies them.
 
 ## Decisions

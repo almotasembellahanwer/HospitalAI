@@ -12,10 +12,10 @@ Decisions come from the Decisions section at the end of SPEC.md. Doctor only; Ad
 | `GET /api/patients?search=`, Arabic and special characters | Arabic text matches as typed (no normalization) | `%`, `_` and `\` in the search are matched literally, not as wildcards | n/a | n/a | n/a | n/a | n/a | n/a | integration |
 | List item content | n/a | n/a | n/a | n/a | n/a | n/a | n/a | the list shows what an update just saved | integration |
 | `GET /api/patients`, search with paging | `total` is the size of the filtered set; 25 matches give 20 on page 1, 5 on page 2 and `total` 25 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | integration |
-| `PUT /api/patients/{id}`, check order | n/a | role (401, 403), then body validation (400), then id lookup (404); an unknown id with an invalid body returns 400; a non-GUID id: 404 | n/a | n/a | n/a | n/a | n/a | n/a | integration |
-| `PUT /api/patients/{id}` | 204; the same fields and rules as create; `Mrn` and `CreatedAt` never change; get returns the new values | unknown id: 404; no cookie: 401; Admin: 403 even with an invalid body | same values sent again: 204, no change | blank or missing required fields: 400 naming every invalid field | every create limit applies on update | n/a | changing Sex, date of birth, allergies or conditions persists | after update, `GetClinicalContextAsync` reflects the new age, allergies and conditions | integration |
+| `PUT /api/patients/{id}`, check order | n/a | role (401, 403), then body validation (400), then id lookup (404), then version (409); an unknown id with an invalid body returns 400; a non-GUID id: 404 | n/a | n/a | n/a | n/a | n/a | n/a | integration |
+| `PUT /api/patients/{id}` | 204; the same fields and rules as create; `Mrn` and `CreatedAt` never change; get returns the new values | unknown id: 404; no cookie: 401; Admin: 403 even with an invalid body | same values sent again: 204, no change | blank or missing required fields, or no version: 400 naming every invalid field | every create limit applies on update | n/a | changing Sex, date of birth, allergies or conditions persists | after update, `GetClinicalContextAsync` reflects the new age, allergies and conditions | integration |
 | `PUT /api/patients/{id}`, body tries to change MRN or id | MRN and id in the body are ignored | n/a | n/a | n/a | n/a | n/a | n/a | n/a | integration |
-| `PUT /api/patients/{id}`, two updates at once | last write wins (no concurrency token on patients, see decision 1) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | not covered: by decision |
+| `PUT /api/patients/{id}`, two updates at once | exactly one 204, the others 409 `patients.stale` (see decision 1) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | integration |
 
 ## T13: Clinical module and appointments API
 
@@ -39,7 +39,7 @@ Contract addition: `IPatientsModule` gets `PatientExistsAsync(id)` and `GetPatie
 
 ## Decisions to confirm
 
-1. Patient updates are last-write-wins with no concurrency token. The spec only asks for one on visit notes.
+1. Decided 2026-12-28: patient updates carry a version like visit notes, and a stale save gets 409. See `spec-patient-form-ai-settings.md`.
 2. The Patients contract gains two methods for the clinical module: `PatientExistsAsync` and `GetPatientNamesAsync` (id, Mrn, FullName only). The appointment list needs patient names, and the clinical context has no identifiers by design, so it cannot be used for display.
 3. The list endpoint takes `date` (YYYY-MM-DD) plus `utcOffsetMinutes` (within plus or minus 840), and `POST /api/appointments` takes the same optional field (default 0) to decide whether a date is before today. Check order everywhere: role, body validation, id lookup, ownership, transition rule.
 4. Searching `000012` (digits only) finds MRN-000012.

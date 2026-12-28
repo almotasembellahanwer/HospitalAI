@@ -93,16 +93,16 @@ The first module, which sets the template every other module copies.
 
 ### T11: Patients search/list/update API  ·  S  ·  Deps: T10
 - [x] `GET /api/patients?search=&page=` (name or MRN, paged projection)
-- [ ] `PUT /api/patients/{id}`
+- [x] `PUT /api/patients/{id}`, refusing a stale version
 **Verify:** `dotnet test` (search by name or MRN, paging, update + validation)
-**Files:** `SearchPatients.cs`, `UpdatePatient.cs`, `PatientsController.cs`
+**Files:** `SearchPatients.cs`, `UpdatePatientCommand.cs`, `PatientsController.cs`
 
 ### T12: Patients UI  ·  M  ·  Deps: T9, T11
 - [x] Patient list with search and paging; detail page (demographics, allergies, conditions)
-- [ ] Create/edit form with validation
-- [ ] All strings in EN and AR
+- [x] Create/edit form with validation
+- [x] All strings in EN and AR
 **Verify:** `npm run test` (form validation, list render); manual: create and edit a patient in AR
-**Files:** `features/patients/{PatientsPage,PatientForm,PatientDetailPage,api}.tsx`, locale files
+**Files:** `features/patients/{PatientsPage,PatientPage,NewPatientPage,EditPatientPage,PatientForm}.tsx`, locale files
 
 ### T13: Clinical module: appointments API  ·  M  ·  Deps: T10
 - [ ] Module scaffold, schema `clinical`; Appointment entity with status transitions (Scheduled → Completed or Cancelled only)
@@ -158,9 +158,9 @@ The first module, which sets the template every other module copies.
 **Files:** `AiSettings.cs`, `AiAuditLog.cs`, `AiServiceClient.cs`, `AiSettingsHandlers.cs`, `CopilotAdminController.cs`
 
 ### T20: Admin AI settings UI  ·  S  ·  Deps: T19, T9
-- [ ] Settings page: provider and model dropdowns filled from providers, current selection, save, unavailable state
+- [x] Settings page: provider and model dropdowns filled from providers, current selection, save, unavailable state
 **Verify:** `npm run test`; manual: switch model and confirm it persists
-**Files:** `features/admin/{AiSettingsPage,api}.tsx`, locale files
+**Files:** `features/admin/AiSettingsPage.tsx`, `features/admin/aiSettingsApi.ts`, locale files
 
 ### T21: SOAP draft use case (.NET)  ·  M  ·  Deps: T19, T7
 - [x] `POST /api/visits/{id}/ai/soap-draft`: loads RawNotes via `IClinicalModule`, context via `IPatientsModule`, active settings, and the user's language; calls AI; returns the draft **without saving**
@@ -196,10 +196,10 @@ The first module, which sets the template every other module copies.
 
 ### T25: Playwright E2E demo flow  ·  M  ·  Deps: T22, T23, T20
 - [x] Doctor logs in → opens a seeded patient → summary shown → new visit → rough notes → AI draft → edit → sign → read-only; also a patient without visits, and Arabic
-- [ ] Admin switches model → next draft's audit row shows the new model (waits for the AI settings screen, T20; covered by API tests)
+- [x] Admin switches model → the next draft uses the new model (browser test); its audit row shows it (API test)
 - [x] Runs against real services. CI replaces only the model server, with `frontend/e2e/model-server.mjs`, so the AI service has no test code
 **Verify:** `npx playwright test` green, both with live qwen and in stub mode
-**Files:** `frontend/e2e/demo-flow.spec.ts`, `frontend/playwright.config.ts`, `docker-compose.e2e.yml`
+**Files:** `frontend/e2e/{demo-flow,patient-form,ai-settings}.spec.ts`, `frontend/playwright.config.ts`, `docker-compose.e2e.yml`
 
 ### T26: README + clean-clone check  ·  S  ·  Deps: T25
 - [x] README: what it is, an architecture diagram, prerequisites, setup (`docker compose up` + 3 run commands), demo accounts, screenshots in EN and AR
@@ -215,7 +215,7 @@ The first module, which sets the template every other module copies.
 
 ## Production track (approved 2026-12-27, see ADR-0003)
 
-This track comes before the remaining UI tasks above (T13, T14, T20, T24).
+This track comes before the remaining UI tasks above (T13, T14, T24).
 
 - [x] **P1: AI flow.** T15 to T19 and T21 to T23, except the boxes still open above
 - [x] **P1b: Unsloth provider.** Qwen3.5 4B through Unsloth's server is the default; Ollama stays available. Paths: [path-table-unsloth.md](path-table-unsloth.md)

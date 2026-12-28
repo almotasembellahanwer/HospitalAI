@@ -101,7 +101,7 @@ cd frontend && npm install && npm run dev
 
 In PowerShell, set the key first with `$env:API_KEY="<ai key>"`. Open http://localhost:5173.
 
-To use Ollama instead, install a model there and select it with `PUT /api/admin/ai/settings`, signed in as an admin.
+To use Ollama instead, install a model there and select it on the AI settings page, signed in as an admin.
 
 ## Tests
 GitHub runs all of these on every push, including the browser test with a stand-in for the model.
@@ -111,11 +111,11 @@ GitHub runs all of these on every push, including the browser test with a stand-
 | Backend (starts PostgreSQL and Redis in Docker) | `cd backend && dotnet test --solution HospitalAI.slnx` |
 | AI service | `cd ai-service && uv run pytest` |
 | Frontend | `cd frontend && npm test` |
-| Browser, against the Docker setup with demo data | `cd frontend && E2E_DOCTOR_PASSWORD="<password>" npm run e2e` |
+| Browser, against the Docker setup with demo data | `cd frontend && E2E_DOCTOR_PASSWORD="<password>" E2E_ADMIN_PASSWORD="<password>" npm run e2e` |
 
-The browser test needs Chromium once: `npx playwright install chromium`. It adds a signed visit to a demo patient each time.
+The browser tests need Chromium once: `npx playwright install chromium`. Each run adds a patient and visits to the demo data, and switches the AI model for a moment before restoring it.
 
 ## Not built yet
-Appointments, user management, and screens for adding patients and choosing the AI model. The API can already add patients and switch the model.
+Appointments and user management.
 
 More detail: [specification](SPEC.md), [design decisions](docs/adr), [model comparison](docs/spikes).
