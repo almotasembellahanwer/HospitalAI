@@ -272,7 +272,7 @@ describe('AI settings in Arabic', () => {
     renderApp('/admin/ai-settings')
     expect(await screen.findByLabelText('المزود')).toBeTruthy()
     expect(document.documentElement.dir).toBe('rtl')
-    expect(screen.getByRole('heading', { name: 'المستخدم حاليا' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'قيد الاستخدام حاليا' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'حفظ' })).toBeTruthy()
     const model = screen.getByLabelText<HTMLSelectElement>('النموذج')
     expect(options(model)).toEqual(['unsloth/Qwen3.5-4B-GGUF'])

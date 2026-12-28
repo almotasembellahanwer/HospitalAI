@@ -137,7 +137,7 @@ New texts; everything else reuses existing ones:
 | List | At most 20 lines of up to 100 characters each. | 20 سطرا كحد أقصى، وكل سطر حتى 100 حرف. |
 | Refused by server | The server did not accept these values. Check the fields. | لم يقبل الخادم هذه القيم. راجع الحقول. |
 | Conflict | This patient changed in another window. Reload to see the latest details; your changes will be lost. | تغيرت بيانات هذا المريض في نافذة أخرى. أعد التحميل لعرض أحدث البيانات؛ ستفقد تغييراتك. |
-| AI settings | In use / Provider / Model / Choose a model | المستخدم حاليا / المزود / النموذج / اختر نموذجا |
+| AI settings | In use / Provider / Model / Choose a model | قيد الاستخدام حاليا / المزود / النموذج / اختر نموذجا |
 | AI settings states | Saved. / unavailable / This provider has no models. / This model is not available right now. / This model is no longer offered. Choose another one. | تم الحفظ. / غير متاح / لا توجد نماذج لدى هذا المزود. / هذا النموذج غير متاح الآن. / لم يعد هذا النموذج متاحا. اختر نموذجا آخر. |
 
 ## Testing Decisions
