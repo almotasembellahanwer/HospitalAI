@@ -1,5 +1,5 @@
 {
-  "home": { "welcome": "مرحبا" },
+  "home": { "welcome": "مرحبا", "allPatients": "عرض كل المرضى" },
   "language": { "en": "الإنجليزية", "ar": "العربية", "changeFailed": "تعذر تغيير اللغة. حاول مرة أخرى." },
   "login": {
     "title": "تسجيل الدخول",

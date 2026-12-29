@@ -25,6 +25,7 @@ type Screen = {
   role?: 'Doctor' | 'Admin'
   api: (language: Language) => Api
   ready: (page: Page, language: Language) => Locator
+  firstControl?: (page: Page) => Locator
 }
 
 const home: Screen = {
@@ -32,6 +33,34 @@ const home: Screen = {
   path: '/',
   api: () => ({}),
   ready: (page) => page.getByRole('heading', { level: 1 }),
+}
+
+const signIn: Screen = {
+  name: 'sign-in',
+  path: '/login',
+  api: () => ({ 'GET /api/auth/me': { status: 401 } }),
+  ready: (page, language) => page.getByRole('button', { name: texts[language].login.submit, exact: true }),
+  firstControl: (page) => page.getByRole('textbox').first(),
+}
+
+const modelInUse = 'unsloth/Qwen3.5-4B-GGUF'
+
+const aiAnswers = (model = modelInUse): Api => ({
+  'GET /api/admin/ai/settings': { body: { provider: 'unsloth', model, updatedById: null, updatedAt: '2026-12-01T09:00:00Z' } },
+  'GET /api/admin/ai/providers': {
+    body: [
+      { provider: 'unsloth', available: true, models: [model] },
+      { provider: 'ollama', available: false, models: [] },
+    ],
+  },
+})
+
+const aiSettings: Screen = {
+  name: 'AI settings',
+  path: '/admin/ai-settings',
+  role: 'Admin',
+  api: () => aiAnswers(),
+  ready: (page, language) => page.getByLabel(texts[language].aiSettings.model, { exact: true }),
 }
 
 const visit = (id: string, createdAt: string, assessment: string, status: 'Draft' | 'Signed') => ({
@@ -110,7 +139,7 @@ const patientPage: Screen = {
   ready: (page) => page.locator('section[aria-busy="false"]'),
 }
 
-const screens: Screen[] = [home, patientPage]
+const screens: Screen[] = [signIn, home, patientPage, aiSettings]
 
 let unanswered: string[] = []
 
@@ -246,7 +275,8 @@ for (const screen of screens) {
         await page.route('**/*.woff2', (route) => route.abort())
         await page.setViewportSize(phone)
         await open(page, screen, language)
-        await expect(page.getByRole('navigation').getByRole('link').first()).toBeVisible()
+        const control = screen.firstControl?.(page) ?? page.getByRole('navigation').getByRole('link').first()
+        await expect(control).toBeVisible()
         expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
       })
 
@@ -355,6 +385,62 @@ test.describe('shell', () => {
       expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
     })
   }
+})
+
+test.describe('sign-in', () => {
+  const card = (page: Page) => page.locator('main form')
+  const drawing = (page: Page) => page.locator('[data-drawing]')
+
+  test('fits a phone without scrolling and without the drawing', async ({ page }) => {
+    await page.setViewportSize(phone)
+    await open(page, signIn)
+    await expect(drawing(page)).toBeHidden()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(phone.height)
+  })
+
+  for (const language of languages) {
+    test(`puts the drawing on a blue panel beside the form from 768, ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 800 })
+      await open(page, signIn, language)
+      await expect(drawing(page)).toBeVisible()
+      expect(await style(drawing(page).locator('..'), 'background-color')).toBe(rgb.main)
+      const art = await box(drawing(page))
+      const form = await box(card(page))
+      expect(art.x > form.x).toBe(language === 'en')
+      expect(language === 'en' ? art.x - (form.x + form.width) : form.x - (art.x + art.width)).toBeGreaterThan(0)
+    })
+  }
+})
+
+test.describe('doctor home', () => {
+  const drawing = (page: Page) => page.locator('[data-drawing]')
+
+  test('shows the drawing on the blue banner from 768 only', async ({ page }) => {
+    await page.setViewportSize({ width: 767, height: 800 })
+    await open(page, home)
+    await expect(drawing(page)).toBeHidden()
+    await page.setViewportSize({ width: 768, height: 800 })
+    await expect(drawing(page)).toBeVisible()
+    expect(await style(page.locator('header[data-on-banner]'), 'background-color')).toBe(rgb.main)
+  })
+
+  test('wraps a 200-character name', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, home, 'en', { fullName: 'N'.repeat(200) })
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+  })
+})
+
+test.describe('AI settings page', () => {
+  test('keeps a long model name inside its cards at 320', async ({ page }) => {
+    const model = `unsloth/${'Qwen'.repeat(25)}`
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, aiSettings, 'en', { api: aiAnswers(model) })
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+    const form = await box(page.locator('main form'))
+    const select = await box(page.getByLabel(en.aiSettings.model, { exact: true }))
+    expect(select.x + select.width).toBeLessThanOrEqual(form.x + form.width)
+  })
 })
 
 test.describe('patient page', () => {

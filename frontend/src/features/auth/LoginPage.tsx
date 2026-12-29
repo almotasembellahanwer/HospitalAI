@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
+import { Brand } from '@/components/Brand'
+import { DoctorDrawing } from '@/components/DoctorDrawing'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Field } from '@/components/ui/field'
+import { ErrorBox } from '@/components/ui/notice'
 import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errorMessage'
 import { homePath } from './authApi'
@@ -61,39 +66,49 @@ export function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 p-4">
-      <div className="flex justify-end">
-        <LanguageSwitcher persist={false} />
+    <main className="grid min-h-dvh place-items-center p-4 md:p-8">
+      <div className="flex w-full max-w-md flex-col gap-4 md:max-w-4xl">
+        <div className="flex items-center justify-between gap-4">
+          <Brand />
+          <LanguageSwitcher persist={false} className="[&>button]:bg-white" />
+        </div>
+        <Card className="grid overflow-hidden p-0 md:grid-cols-2">
+          <div className="min-w-0 p-5 sm:p-8 md:py-12">
+            <h1 className="mb-6 text-[26px] leading-tight font-bold">{t('login.title')}</h1>
+            <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+              <Field label={t('login.email')} error={errors.email}>
+                {(control) => (
+                  <input
+                    {...control}
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={t('login.password')} error={errors.password}>
+                {(control) => (
+                  <input
+                    {...control}
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                )}
+              </Field>
+              {serverError && <ErrorBox>{serverError}</ErrorBox>}
+              <Button type="submit" disabled={login.isPending} className="mt-2 min-h-12">
+                {login.isPending ? t('login.submitting') : t('login.submit')}
+              </Button>
+            </form>
+          </div>
+          <div className="flex items-end justify-center bg-main px-6 pt-8 max-md:hidden">
+            <DoctorDrawing className="w-full max-w-sm" />
+          </div>
+        </Card>
       </div>
-      <h1 className="text-xl font-semibold">{t('login.title')}</h1>
-      <form noValidate onSubmit={submit} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1">
-          <span>{t('login.email')}</span>
-          <input
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="rounded border p-2"
-          />
-          {errors.email && <span role="alert">{errors.email}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          <span>{t('login.password')}</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="rounded border p-2"
-          />
-          {errors.password && <span role="alert">{errors.password}</span>}
-        </label>
-        {serverError && <p role="alert">{serverError}</p>}
-        <Button type="submit" disabled={login.isPending}>
-          {login.isPending ? t('login.submitting') : t('login.submit')}
-        </Button>
-      </form>
     </main>
   )
 }

@@ -3,6 +3,10 @@ import type { TFunction } from 'i18next'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Field } from '@/components/ui/field'
+import { Icon } from '@/components/ui/icons'
+import { ErrorBox, Loading } from '@/components/ui/notice'
 import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errorMessage'
 import { aiSettingsApi, type AiChoice, type AiProvider, type AiSettings } from './aiSettingsApi'
@@ -29,10 +33,14 @@ export function AiSettingsPage() {
   const providers = useQuery({ queryKey: providersKey, queryFn: aiSettingsApi.providers, gcTime: 0 })
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">{t('pages.aiSettings')}</h1>
-      {settings.isPending && <p role="status">{t('errors.loading')}</p>}
-      {settings.isError && !settings.data && <p role="alert">{errorMessage(t, settings.error)}</p>}
+    <div className="flex max-w-3xl flex-col gap-4 md:gap-5.5">
+      <h1 className="text-[26px] leading-tight font-bold md:text-[34px]">{t('pages.aiSettings')}</h1>
+      {settings.isPending && (
+        <Card>
+          <Loading />
+        </Card>
+      )}
+      {settings.isError && !settings.data && <ErrorBox>{errorMessage(t, settings.error)}</ErrorBox>}
       {settings.data && (
         <>
           <ModelInUse
@@ -40,14 +48,22 @@ export function AiSettingsPage() {
             unavailable={providers.data !== undefined && !isOffered(providers.data, settings.data)}
           />
           {providers.isError && !providers.data && (
-            <div role="alert" className="flex items-center gap-3">
-              <span>{failureMessage(t, providers.error)}</span>
-              <Button variant="second" onClick={() => void providers.refetch()}>
-                {t('copilot.retry')}
-              </Button>
-            </div>
+            <ErrorBox
+              action={
+                <Button variant="second" className="bg-white" onClick={() => void providers.refetch()}>
+                  <Icon name="again" size={18} />
+                  {t('copilot.retry')}
+                </Button>
+              }
+            >
+              {failureMessage(t, providers.error)}
+            </ErrorBox>
           )}
-          {providers.isPending && <p role="status">{t('errors.loading')}</p>}
+          {providers.isPending && (
+            <Card>
+              <Loading />
+            </Card>
+          )}
           {providers.data && <ChoiceForm settings={settings.data} providers={providers.data} />}
         </>
       )}
@@ -58,22 +74,29 @@ export function AiSettingsPage() {
 function ModelInUse({ settings, unavailable }: { settings: AiSettings; unavailable: boolean }) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="ai-in-use" className="flex flex-col gap-2 rounded border p-4">
-      <h2 id="ai-in-use" className="font-semibold">
-        {t('aiSettings.inUse')}
-      </h2>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4">
-        <dt>{t('aiSettings.provider')}</dt>
-        <dd>
-          <bdi>{settings.provider}</bdi>
-        </dd>
-        <dt>{t('aiSettings.model')}</dt>
-        <dd>
-          <bdi>{settings.model}</bdi>
-        </dd>
-      </dl>
-      {unavailable && <p>{t('aiSettings.modelNotAvailable')}</p>}
-    </section>
+    <Card asChild>
+      <section aria-labelledby="ai-in-use">
+        <h2 id="ai-in-use" className="mb-3 text-lg font-bold">
+          {t('aiSettings.inUse')}
+        </h2>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5">
+          <dt className="text-muted">{t('aiSettings.provider')}</dt>
+          <dd className="font-semibold wrap-anywhere">
+            <bdi>{settings.provider}</bdi>
+          </dd>
+          <dt className="text-muted">{t('aiSettings.model')}</dt>
+          <dd className="font-semibold wrap-anywhere">
+            <bdi>{settings.model}</bdi>
+          </dd>
+        </dl>
+        {unavailable && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-draft-pale px-4 py-3">
+            <Icon name="alert" className="mt-0.5" />
+            <p className="min-w-0 font-medium">{t('aiSettings.modelNotAvailable')}</p>
+          </div>
+        )}
+      </section>
+    </Card>
   )
 }
 
@@ -111,56 +134,59 @@ function ChoiceForm({ settings, providers }: { settings: AiSettings; providers: 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <fieldset disabled={save.isPending} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="ai-provider" className="font-medium">
-            {t('aiSettings.provider')}
-          </label>
-          <select
-            id="ai-provider"
-            value={provider?.provider ?? ''}
-            onChange={(e) => pick({ provider: e.target.value, model: '' })}
-            className="rounded border p-2"
-          >
-            <option value="" disabled />
-            {providers.map((p) => (
-              <option key={p.provider} value={p.provider} disabled={!p.available}>
-                {p.available ? p.provider : `${p.provider} (${t('aiSettings.unavailable')})`}
-              </option>
-            ))}
-          </select>
+    <Card asChild>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-4">
+          <Field label={t('aiSettings.provider')}>
+            {(control) => (
+              <select
+                {...control}
+                value={provider?.provider ?? ''}
+                onChange={(e) => pick({ provider: e.target.value, model: '' })}
+              >
+                <option value="" disabled />
+                {providers.map((p) => (
+                  <option key={p.provider} value={p.provider} disabled={!p.available}>
+                    {p.available ? p.provider : `${p.provider} (${t('aiSettings.unavailable')})`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label={t('aiSettings.model')}>
+            {(control) => (
+              <select
+                {...control}
+                value={model}
+                disabled={!provider}
+                onChange={(e) => provider && pick({ provider: provider.provider, model: e.target.value })}
+              >
+                <option value="" disabled>
+                  {t('aiSettings.chooseModel')}
+                </option>
+                {provider?.models.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </fieldset>
+        {provider?.models.length === 0 && <p className="text-muted">{t('aiSettings.noModels')}</p>}
+        {save.isError && <ErrorBox>{failureMessage(t, save.error)}</ErrorBox>}
+        {save.isSuccess && (
+          <p role="status" className="flex items-center gap-2.5 font-medium">
+            <Icon name="check" />
+            {t('aiSettings.saved')}
+          </p>
+        )}
+        <div>
+          <Button type="submit" disabled={!canSave} className="min-h-12 max-sm:w-full sm:min-w-32">
+            {save.isPending ? t('common.saving') : t('common.save')}
+          </Button>
         </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="ai-model" className="font-medium">
-            {t('aiSettings.model')}
-          </label>
-          <select
-            id="ai-model"
-            value={model}
-            disabled={!provider}
-            onChange={(e) => provider && pick({ provider: provider.provider, model: e.target.value })}
-            className="rounded border p-2"
-          >
-            <option value="" disabled>
-              {t('aiSettings.chooseModel')}
-            </option>
-            {provider?.models.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </fieldset>
-      {provider?.models.length === 0 && <p>{t('aiSettings.noModels')}</p>}
-      {save.isError && <p role="alert">{failureMessage(t, save.error)}</p>}
-      {save.isSuccess && <p role="status">{t('aiSettings.saved')}</p>}
-      <div>
-        <Button type="submit" disabled={!canSave}>
-          {save.isPending ? t('common.saving') : t('common.save')}
-        </Button>
-      </div>
-    </form>
+      </form>
+    </Card>
   )
 }
