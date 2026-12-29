@@ -1,11 +1,10 @@
 # Spec: design D (friendly blue) for the whole app
 
-Status: draft, waiting for the user's approval. Approving it also says yes to:
+Status: approved by the user on 2026-12-29. The approval includes:
 
 1. adding the Poppins and Tajawal font files to the repo;
-2. the points under "Where the build differs from the pictures".
-
-The PRODUCT.md draft in the appendix needs its own confirmation.
+2. the points under "Where the build differs from the pictures";
+3. creating PRODUCT.md from the draft in the appendix.
 
 ## Problem Statement
 
@@ -299,7 +298,7 @@ All under `frontend/` unless noted.
 | 4 | `src/features/patients/PatientsPage.tsx`, `PatientForm.tsx`, `NewPatientPage.tsx`, `EditPatientPage.tsx` |
 | 5 | `src/features/visits/VisitPage.tsx` |
 | 6 | `src/features/auth/LoginPage.tsx`, `src/features/doctor/DoctorHome.tsx`, `src/features/admin/AiSettingsPage.tsx`; new `src/components/DoctorDrawing.tsx` |
-| 7 | in the repo root: `docs/screenshots/*.png`, `README.md` (font licences, browser test note), `SPEC.md` (a decision line for the design), `PRODUCT.md` if confirmed |
+| 7 | in the repo root: `docs/screenshots/*.png`, `README.md` (font licences, browser test note), `SPEC.md` (a decision line for the design), `PRODUCT.md` |
 | 2 to 6 | `src/locales/en.json`, `ar.json`; new cases in the existing test files |
 
 No change to `package.json`, `nginx.conf`, the backend or the AI service.
@@ -327,7 +326,7 @@ Dark mode, new features on home, appointments, user management, DESIGN.md, backe
 
 ## Appendix: PRODUCT.md draft
 
-**Needs the user's confirmation. Do not create the file before that.** Facts come from SPEC.md, the README and `docs/intent/hospital-ai-copilot.md`.
+Confirmed by the user on 2026-12-29. Facts come from SPEC.md, the README and `docs/intent/hospital-ai-copilot.md`.
 
 ```markdown
 # Product
