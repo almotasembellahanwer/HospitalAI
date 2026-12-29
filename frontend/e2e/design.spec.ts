@@ -313,7 +313,7 @@ test.describe('shell', () => {
       window.scrollTo(0, 1000)
     })
     expect((await box(menu)).y).toBe(0)
-    await expect(page.getByText('Doctor User')).toBeVisible()
+    await expect(page.locator('aside').getByText('Doctor User')).toBeVisible()
     await expect(signOut(page)).toHaveText(en.nav.logout)
   })
 
@@ -335,7 +335,7 @@ test.describe('shell', () => {
       const middles = row.map((b) => Math.round(b.y + b.height / 2))
       expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(2)
       expect(row[2].width).toBeLessThanOrEqual(48)
-      await expect(page.getByText('Doctor User')).toBeHidden()
+      await expect(page.locator('aside').getByText('Doctor User')).toBeHidden()
     })
   }
 
