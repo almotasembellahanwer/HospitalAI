@@ -3,7 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { controlClass } from '@/components/ui/controlClass'
+import { Icon } from '@/components/ui/icons'
+import { ErrorBox, Loading } from '@/components/ui/notice'
 import { errorMessage } from '@/lib/errorMessage'
+import { initials } from '@/lib/initials'
+import { cn } from '@/lib/utils'
 import { patientListKey, patientsApi } from './patientsApi'
 
 export function PatientsPage() {
@@ -25,14 +31,17 @@ export function PatientsPage() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t('pages.patients')}</h1>
+    <div className="flex max-w-3xl flex-col gap-4 md:gap-5.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{t('pages.patients')}</h1>
         <Button asChild>
-          <Link to="/patients/new">{t('patients.new')}</Link>
+          <Link to="/patients/new">
+            <Icon name="plus" size={18} />
+            {t('patients.new')}
+          </Link>
         </Button>
       </div>
-      <form role="search" onSubmit={submit} className="flex gap-2">
+      <form role="search" onSubmit={submit} className="flex flex-wrap gap-2.5">
         <input
           type="search"
           aria-label={t('patients.search')}
@@ -40,43 +49,70 @@ export function PatientsPage() {
           maxLength={100}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="flex-1 rounded border p-2"
+          className={cn(controlClass, 'w-auto flex-1 basis-60 placeholder:text-muted')}
         />
-        <Button type="submit">{t('patients.searchSubmit')}</Button>
+        <Button type="submit" variant="second" className="bg-white max-sm:grow">
+          {t('patients.searchSubmit')}
+        </Button>
       </form>
-      {patients.isPending && <p role="status">{t('errors.loading')}</p>}
-      {patients.isError && <p role="alert">{errorMessage(t, patients.error)}</p>}
-      {data && data.items.length === 0 && <p>{t('patients.empty')}</p>}
+      {patients.isPending && (
+        <Card>
+          <Loading />
+        </Card>
+      )}
+      {patients.isError && <ErrorBox>{errorMessage(t, patients.error)}</ErrorBox>}
+      {data && data.items.length === 0 && (
+        <Card>
+          <p className="text-muted">{t('patients.empty')}</p>
+        </Card>
+      )}
       {data && data.items.length > 0 && (
-        <ul className="divide-y rounded border">
-          {data.items.map((patient) => (
-            <li key={patient.id}>
-              <Link to={`/patients/${patient.id}`} className="flex justify-between gap-4 p-3 hover:bg-neutral-100">
-                <bdi className="font-medium">
-                  {patient.firstName} {patient.lastName}
-                </bdi>
-                <bdi className="text-neutral-600">{patient.mrn}</bdi>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Card asChild className="p-0">
+          <ul className="divide-y divide-line [&>li:first-child>a]:rounded-t-2xl [&>li:last-child>a]:rounded-b-2xl">
+            {data.items.map((patient) => (
+              <li key={patient.id}>
+                <Link
+                  to={`/patients/${patient.id}`}
+                  className="flex items-center gap-3.5 bg-white px-4.5 py-3 hover:brightness-95 md:px-6"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-11 shrink-0 place-items-center rounded-[11px] bg-pale font-bold text-deep"
+                  >
+                    {initials(patient.firstName, patient.lastName)}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4">
+                    <bdi className="min-w-0 font-semibold wrap-anywhere">
+                      {patient.firstName} {patient.lastName}
+                    </bdi>
+                    <bdi className="text-sm text-muted">{patient.mrn}</bdi>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
       {data && pages > 1 && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <Button
             variant="second"
+            className="bg-white"
             disabled={query.page <= 1}
             onClick={() => setQuery({ ...query, page: query.page - 1 })}
           >
+            <Icon name="previous" size={18} />
             {t('patients.previous')}
           </Button>
-          <span>{t('patients.pageOf', { page: query.page, pages })}</span>
+          <span className="text-muted">{t('patients.pageOf', { page: query.page, pages })}</span>
           <Button
             variant="second"
+            className="bg-white"
             disabled={query.page >= pages}
             onClick={() => setQuery({ ...query, page: query.page + 1 })}
           >
             {t('patients.next')}
+            <Icon name="next" size={18} />
           </Button>
         </div>
       )}

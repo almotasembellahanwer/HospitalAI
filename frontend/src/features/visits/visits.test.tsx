@@ -318,3 +318,42 @@ describe('AI jobs', () => {
     expect(button('Draft with AI').disabled).toBe(false)
   })
 })
+
+describe('visit buttons and fields', () => {
+  const fieldNames = ['Raw notes', 'Subjective', 'Objective', 'Assessment', 'Plan']
+  const filled = { subjective: 'S', objective: 'O', assessment: 'A', plan: 'P' }
+  const off = (name: string) => field(name).matches(':disabled')
+
+  it('keeps Draft with AI off while the raw notes are empty', async () => {
+    visitBackend({ rawNotes: '' })
+    renderApp('/visits/v1')
+    await screen.findByLabelText('Raw notes')
+    expect(button('Draft with AI').disabled).toBe(true)
+    fireEvent.change(field('Raw notes'), { target: { value: 'cough' } })
+    expect(button('Draft with AI').disabled).toBe(false)
+  })
+
+  it.each([
+    ['saving', 'PUT /api/visits/v1', 'Save draft'],
+    ['signing', 'POST /api/visits/v1/sign', 'Sign'],
+  ])('turns everything off while %s, then shows the failure and keeps the text', async (_, route, action) => {
+    const { backend } = visitBackend(filled)
+    let release: (() => void) | undefined
+    backend.routes[route] = () =>
+      new Promise<Response>((resolve) => {
+        release = () => resolve(Response.json({ title: 'Failed' }, { status: 500 }))
+      })
+    renderApp('/visits/v1')
+    fireEvent.change(await screen.findByLabelText('Plan'), { target: { value: 'typed by hand' } })
+    click(action)
+    await waitFor(() => expect(off('Plan')).toBe(true))
+    expect(fieldNames.filter((name) => !off(name))).toEqual([])
+    expect(['Draft with AI', 'Save draft', 'Sign'].filter((name) => !button(name).disabled)).toEqual([])
+
+    await waitFor(() => expect(release).toBeDefined())
+    release!()
+    expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.')
+    expect(field('Plan').value).toBe('typed by hand')
+    expect(off('Plan')).toBe(false)
+  })
+})

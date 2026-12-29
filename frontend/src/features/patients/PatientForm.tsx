@@ -2,9 +2,11 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { dateOfBirthRange, fieldsOf, hasErrors, validate, type FormErrors, type FormValues } from './patientValues'
 import type { PatientFields } from './patientsApi'
+import { cn } from '@/lib/utils'
 
 type Props = {
   initial: FormValues
@@ -50,68 +52,72 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <fieldset disabled={saving} className="flex flex-col gap-4">
-        <Field label={t('patients.form.firstName')} error={errorFor('firstName')}>
-          {(props) => <input {...props} {...bind('firstName')} dir="auto" />}
-        </Field>
-        <Field label={t('patients.form.lastName')} error={errorFor('lastName')}>
-          {(props) => <input {...props} {...bind('lastName')} dir="auto" />}
-        </Field>
-        <Field label={t('patients.form.dateOfBirth')} error={errorFor('dateOfBirth')}>
-          {(props) => (
-            <input
-              {...props}
-              {...bind('dateOfBirth')}
-              ref={dateInput}
-              type="date"
-              min={min}
-              max={max}
-             
-            />
-          )}
-        </Field>
-        <Field label={t('patients.form.sex')} error={errorFor('sex')}>
-          {(props) => (
-            <select {...props} {...bind('sex')}>
-              <option value="" />
-              {(['Female', 'Male'] as const).map((sex) => (
-                <option key={sex} value={sex}>
-                  {t(`patients.sex.${sex}`)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label={t('patients.form.phone')} error={errorFor('phone')}>
-          {(props) => <input {...props} {...bind('phone')} type="tel" dir="ltr" />}
-        </Field>
-        <Field label={t('patients.allergies')} hint={t('patients.form.onePerLine')} error={errorFor('allergies')}>
-          {(props) => <textarea {...props} {...bind('allergies')} dir="auto" rows={4} />}
-        </Field>
-        <Field
-          label={t('patients.conditions')}
-          hint={t('patients.form.onePerLine')}
-          error={errorFor('chronicConditions')}
-        >
-          {(props) => <textarea {...props} {...bind('chronicConditions')} dir="auto" rows={4} />}
-        </Field>
-      </fieldset>
-      {problem}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={saving || unchanged}>
-          {saving ? t('common.saving') : t('common.save')}
-        </Button>
-        {saving ? (
-          <Button type="button" variant="second" disabled>
-            {t('common.cancel')}
+    <Card asChild className="flex flex-col gap-5 md:p-6">
+      <form noValidate onSubmit={submit}>
+        <fieldset disabled={saving} className="grid min-w-0 items-start gap-4 md:grid-cols-2">
+          <Field label={t('patients.form.firstName')} error={errorFor('firstName')}>
+            {(props) => <input {...props} {...bind('firstName')} dir="auto" />}
+          </Field>
+          <Field label={t('patients.form.lastName')} error={errorFor('lastName')}>
+            {(props) => <input {...props} {...bind('lastName')} dir="auto" />}
+          </Field>
+          <Field label={t('patients.form.dateOfBirth')} error={errorFor('dateOfBirth')}>
+            {(props) => (
+              <input
+                {...props}
+                {...bind('dateOfBirth')}
+                ref={dateInput}
+                type="date"
+                className={cn(props.className, 'focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ink')}
+                min={min}
+                max={max}
+              />
+            )}
+          </Field>
+          <Field label={t('patients.form.sex')} error={errorFor('sex')}>
+            {(props) => (
+              <select {...props} {...bind('sex')}>
+                <option value="" />
+                {(['Female', 'Male'] as const).map((sex) => (
+                  <option key={sex} value={sex}>
+                    {t(`patients.sex.${sex}`)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <div className="min-w-0 md:col-span-2 md:max-w-[calc(50%-0.5rem)]">
+            <Field label={t('patients.form.phone')} error={errorFor('phone')}>
+              {(props) => <input {...props} {...bind('phone')} type="tel" dir="ltr" />}
+            </Field>
+          </div>
+          <Field label={t('patients.allergies')} hint={t('patients.form.onePerLine')} error={errorFor('allergies')}>
+            {(props) => <textarea {...props} {...bind('allergies')} dir="auto" rows={4} />}
+          </Field>
+          <Field
+            label={t('patients.conditions')}
+            hint={t('patients.form.onePerLine')}
+            error={errorFor('chronicConditions')}
+          >
+            {(props) => <textarea {...props} {...bind('chronicConditions')} dir="auto" rows={4} />}
+          </Field>
+        </fieldset>
+        {problem}
+        <div className="flex flex-wrap gap-2.5">
+          <Button type="submit" disabled={saving || unchanged}>
+            {saving ? t('common.saving') : t('common.save')}
           </Button>
-        ) : (
-          <Button asChild variant="second">
-            <Link to={cancelTo}>{t('common.cancel')}</Link>
-          </Button>
-        )}
-      </div>
-    </form>
+          {saving ? (
+            <Button type="button" variant="second" disabled>
+              {t('common.cancel')}
+            </Button>
+          ) : (
+            <Button asChild variant="second">
+              <Link to={cancelTo}>{t('common.cancel')}</Link>
+            </Button>
+          )}
+        </div>
+      </form>
+    </Card>
   )
 }

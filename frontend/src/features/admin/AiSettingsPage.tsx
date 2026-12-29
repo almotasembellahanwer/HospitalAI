@@ -34,7 +34,7 @@ export function AiSettingsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4 md:gap-5.5">
-      <h1 className="text-[26px] leading-tight font-bold md:text-[34px]">{t('pages.aiSettings')}</h1>
+      <h1 className="text-2xl font-bold">{t('pages.aiSettings')}</h1>
       {settings.isPending && (
         <Card>
           <Loading />

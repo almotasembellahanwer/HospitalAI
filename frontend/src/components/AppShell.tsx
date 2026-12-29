@@ -83,7 +83,10 @@ export function AppShell({ role }: { role: Role }) {
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-[clamp(1rem,2.5vw,2.125rem)] md:py-6.5">
+      <main
+        onKeyUp={(event) => event.key === 'Tab' && (event.target as Element).scrollIntoView({ block: 'nearest' })}
+        className="min-w-0 flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-[clamp(1rem,2.5vw,2.125rem)] md:py-6.5"
+      >
         {forbidden && <ErrorBox className="mb-4">{t('errors.forbidden')}</ErrorBox>}
         <Outlet />
       </main>

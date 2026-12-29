@@ -47,14 +47,14 @@ export function PatientPage() {
         </div>
         <div className="flex min-w-0 flex-col gap-4 md:gap-5.5 lg:col-start-1 lg:row-start-1">
           <SummaryCard patientId={id} patientVersion={version} />
-          <Card asChild className="px-0 pb-2">
+          <Card asChild className="px-0 pb-0">
             <section>
               <h2 className="px-4.5 pb-2.5 text-lg font-bold md:px-6">{t('visits.history')}</h2>
               {visits.isPending && <Loading className="px-4.5 pb-3 md:px-6" />}
               {visits.isError && <ErrorBox className="mx-4.5 mb-3 md:mx-6">{errorMessage(t, visits.error)}</ErrorBox>}
               {visits.data?.length === 0 && <p className="px-4.5 pb-3 text-muted md:px-6">{t('visits.none')}</p>}
               {visits.data && visits.data.length > 0 && (
-                <ul>
+                <ul className="[&>li:last-child>a]:rounded-b-2xl">
                   {visits.data.map((visit) => (
                     <li key={visit.id} className="border-t border-line">
                       <VisitRow visit={visit} />
