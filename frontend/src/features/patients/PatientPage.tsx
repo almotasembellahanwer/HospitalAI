@@ -117,7 +117,7 @@ function Banner({ patient, starting, onStartVisit }: BannerProps) {
             {t('patients.edit')}
           </Link>
         </Button>
-        <Button variant="onBannerMain" className="min-h-12 flex-2 md:flex-none" onClick={onStartVisit} disabled={starting}>
+        <Button variant="white" className="min-h-12 flex-2 md:flex-none" onClick={onStartVisit} disabled={starting}>
           <Icon name="plus" size={18} />
           {t('visits.start')}
         </Button>

@@ -50,7 +50,7 @@ export function AiSettingsPage() {
           {providers.isError && !providers.data && (
             <ErrorBox
               action={
-                <Button variant="second" className="bg-white" onClick={() => void providers.refetch()}>
+                <Button variant="white" onClick={() => void providers.refetch()}>
                   <Icon name="again" size={18} />
                   {t('copilot.retry')}
                 </Button>

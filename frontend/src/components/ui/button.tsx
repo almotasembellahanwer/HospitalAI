@@ -12,7 +12,7 @@ const buttonVariants = cva(
         second: 'bg-pale text-deep',
         plain: 'text-deep hover:bg-pale',
         onBanner: 'border-[1.5px] border-banner-line text-white hover:bg-deep',
-        onBannerMain: 'bg-white text-deep',
+        white: 'bg-white text-deep',
       },
     },
     defaultVariants: { variant: 'main' },

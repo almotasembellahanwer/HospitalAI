@@ -207,15 +207,15 @@ function VisitEditor({ visit, canEdit, onReload }: EditorProps) {
       {!readOnly && (
         <div className="flex flex-wrap gap-2.5">
           <Button
-            variant="second"
-            className="bg-white max-sm:grow"
+            variant="white"
+            className="max-sm:grow"
             disabled={busy || text.rawNotes.trim() === ''}
             onClick={draftWithAi}
           >
             <Icon name="spark" size={18} />
             {t('copilot.draft')}
           </Button>
-          <Button variant="second" className="bg-white max-sm:grow" disabled={busy || !dirty} onClick={() => run(save)}>
+          <Button variant="white" className="max-sm:grow" disabled={busy || !dirty} onClick={() => run(save)}>
             {t('visits.save')}
           </Button>
           <Button className="max-sm:grow" disabled={busy || !complete} onClick={signNote}>

@@ -51,7 +51,7 @@ export function PatientsPage() {
           onChange={(e) => setText(e.target.value)}
           className={cn(controlClass, 'w-auto flex-1 basis-60 placeholder:text-muted')}
         />
-        <Button type="submit" variant="second" className="bg-white max-sm:grow">
+        <Button type="submit" variant="white" className="max-sm:grow">
           {t('patients.searchSubmit')}
         </Button>
       </form>
@@ -96,8 +96,7 @@ export function PatientsPage() {
       {data && pages > 1 && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Button
-            variant="second"
-            className="bg-white"
+            variant="white"
             disabled={query.page <= 1}
             onClick={() => setQuery({ ...query, page: query.page - 1 })}
           >
@@ -106,8 +105,7 @@ export function PatientsPage() {
           </Button>
           <span className="text-muted">{t('patients.pageOf', { page: query.page, pages })}</span>
           <Button
-            variant="second"
-            className="bg-white"
+            variant="white"
             disabled={query.page >= pages}
             onClick={() => setQuery({ ...query, page: query.page + 1 })}
           >
