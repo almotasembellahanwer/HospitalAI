@@ -110,7 +110,37 @@ const patientPage: Screen = {
   ready: (page) => page.locator('section[aria-busy="false"]'),
 }
 
-const screens: Screen[] = [home, patientPage]
+const listReply = (items: object[], total = items.length): Reply => ({
+  body: { items, page: 1, pageSize: 20, total },
+})
+
+const patientList: Screen = {
+  name: 'patient list',
+  path: '/patients',
+  api: (language) => ({
+    'GET /api/patients?search=&page=1': listReply(
+      [patientRecord(language), patientRecord(language === 'en' ? 'ar' : 'en', { id: 'p2' })],
+      45,
+    ),
+  }),
+  ready: (page) => page.getByRole('list').getByRole('link').first(),
+}
+
+const newPatient: Screen = {
+  name: 'new patient',
+  path: '/patients/new',
+  api: () => ({}),
+  ready: (page) => page.locator('form textarea').last(),
+}
+
+const editPatient: Screen = {
+  name: 'edit patient',
+  path: '/patients/p1/edit',
+  api: (language) => ({ 'GET /api/patients/p1': { body: patientRecord(language) } }),
+  ready: (page) => page.locator('form textarea').last(),
+}
+
+const screens: Screen[] = [home, patientPage, patientList, newPatient, editPatient]
 
 let unanswered: string[] = []
 
@@ -517,5 +547,108 @@ test.describe('patient page', () => {
     const bar = await box(page.getByRole('navigation'))
     expect(bar.y + bar.height).toBe(phone.height)
     expect(end.y + end.height).toBeLessThanOrEqual(bar.y)
+  })
+})
+
+test.describe('patient list', () => {
+  const listed = 'GET /api/patients?search=&page=1'
+  const rows = (page: Page) => page.getByRole('list').getByRole('link')
+
+  for (const [name, reply, text] of [
+    ['loading', never, en.errors.loading],
+    ['failed', { status: 500 }, en.login.failed],
+    ['empty', listReply([]), en.patients.empty],
+  ] as const) {
+    test(`keeps the search when the list is ${name}`, async ({ page }) => {
+      await open(page, { ...patientList, ready: (p) => p.getByText(text) }, 'en', { api: { [listed]: reply } })
+      await expect(page.getByRole('searchbox')).toBeVisible()
+      await expect(page.getByRole('button', { name: en.patients.searchSubmit })).toBeEnabled()
+    })
+  }
+
+  test('turns Previous off on the first page and Next off on the last', async ({ page }) => {
+    const api: Api = {
+      'GET /api/patients?search=&page=2': listReply([patientRecord('en')], 45),
+      'GET /api/patients?search=&page=3': listReply([patientRecord('en')], 45),
+    }
+    await open(page, patientList, 'en', { api })
+    const previous = page.getByRole('button', { name: en.patients.previous })
+    const next = page.getByRole('button', { name: en.patients.next })
+    await expect(previous).toBeDisabled()
+    await next.click()
+    await expect(page.getByText('Page 2 of 3')).toBeVisible()
+    await next.click()
+    await expect(page.getByText('Page 3 of 3')).toBeVisible()
+    await expect(next).toBeDisabled()
+    await expect(previous).toBeEnabled()
+  })
+
+  test('moves Search to its own line on a narrow phone and keeps New patient whole', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, patientList)
+    const add = await box(page.getByRole('link', { name: en.patients.new }))
+    expect(add.height).toBeLessThanOrEqual(48)
+    expect(add.x + add.width).toBeLessThanOrEqual(320)
+    const field = await box(page.getByRole('searchbox'))
+    const search = await box(page.getByRole('button', { name: en.patients.searchSubmit }))
+    expect(search.y).toBeGreaterThanOrEqual(field.y + field.height)
+  })
+
+  test('breaks a very long name inside its card', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, patientList, 'en', {
+      api: { [listed]: listReply([patientRecord('en', { firstName: 'x'.repeat(100) })]) },
+    })
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+    const row = await box(rows(page).first())
+    const name = await box(rows(page).first().locator('bdi').first())
+    expect(name.x + name.width).toBeLessThanOrEqual(row.x + row.width)
+  })
+})
+
+test.describe('patient form', () => {
+  const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
+  const save = (page: Page) => page.getByRole('button', { name: en.common.save })
+
+  test('has two columns from 768 and one below', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
+    await open(page, newPatient)
+    const first = field(page, en.patients.form.firstName)
+    const last = field(page, en.patients.form.lastName)
+    expect((await box(last)).y).toBe((await box(first)).y)
+    await page.setViewportSize({ width: 767, height: 900 })
+    expect((await box(last)).y).toBeGreaterThan((await box(first)).y)
+  })
+
+  test('marks wrong fields with a red border', async ({ page }) => {
+    await open(page, newPatient)
+    await save(page).click()
+    const first = field(page, en.patients.form.firstName)
+    await expect(first).toHaveAttribute('aria-invalid', 'true')
+    expect(await style(first, 'border-top-color')).toBe('rgb(179, 38, 30)')
+  })
+
+  for (const [name, reply, text] of [
+    ['loading', never, en.errors.loading],
+    ['failed', { status: 500 }, en.login.failed],
+    ['not found', { status: 404 }, en.errors.notFound],
+  ] as const) {
+    test(`shows that the patient to edit is ${name}`, async ({ page }) => {
+      const api: Api = { 'GET /api/patients/p1': reply }
+      await open(page, { ...editPatient, ready: (p) => p.getByText(text) }, 'en', { api })
+      await expect(page.locator('form')).toHaveCount(0)
+    })
+  }
+
+  test('puts Reload below the conflict text on a phone', async ({ page }) => {
+    await page.setViewportSize(phone)
+    await open(page, editPatient, 'en', {
+      api: { 'PUT /api/patients/p1': { status: 409, body: { title: 'x', code: 'patients.stale' } } },
+    })
+    await field(page, en.patients.form.lastName).fill('Changed')
+    await save(page).click()
+    const text = await box(page.getByText(en.patients.form.conflict))
+    const reload = await box(page.getByRole('button', { name: en.visits.reload }))
+    expect(reload.y).toBeGreaterThanOrEqual(text.y + text.height)
   })
 })

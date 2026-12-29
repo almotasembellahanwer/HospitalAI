@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { ErrorBox, Loading } from '@/components/ui/notice'
 import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errorMessage'
 import { PatientForm } from './PatientForm'
@@ -19,8 +21,14 @@ export function EditPatientPage() {
     staleTime: Infinity,
   })
 
-  if (patient.isPending) return <p role="status">{t('errors.loading')}</p>
-  if (!patient.data) return <p role="alert">{errorMessage(t, patient.error)}</p>
+  if (patient.isPending) {
+    return (
+      <Card className="max-w-3xl">
+        <Loading />
+      </Card>
+    )
+  }
+  if (!patient.data) return <ErrorBox className="max-w-3xl">{errorMessage(t, patient.error)}</ErrorBox>
   return (
     <PatientEditor
       key={`${id}-${patient.dataUpdatedAt}`}
@@ -48,10 +56,10 @@ function PatientEditor({ patient, reloadError, onReload }: EditorProps) {
   const conflict = update.error instanceof ApiError && update.error.status === 409
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-3xl flex-col gap-4 md:gap-5.5">
       <header>
-        <h1 className="text-xl font-semibold">{t('patients.editTitle')}</h1>
-        <p className="text-neutral-600">
+        <h1 className="text-2xl font-bold">{t('patients.editTitle')}</h1>
+        <p className="text-muted">
           <bdi>{patient.mrn}</bdi>
         </p>
       </header>
@@ -62,15 +70,18 @@ function PatientEditor({ patient, reloadError, onReload }: EditorProps) {
         saving={update.isPending}
         problem={
           update.isError && (
-            <div role="alert" className="flex items-center gap-3">
-              <span>{conflict ? t('patients.form.conflict') : saveErrorMessage(t, update.error)}</span>
-              {reloadError && <span>{errorMessage(t, reloadError)}</span>}
-              {conflict && (
-                <Button type="button" variant="second" onClick={onReload}>
-                  {t('visits.reload')}
-                </Button>
-              )}
-            </div>
+            <ErrorBox
+              action={
+                conflict && (
+                  <Button type="button" variant="second" onClick={onReload}>
+                    {t('visits.reload')}
+                  </Button>
+                )
+              }
+            >
+              <span className="block">{conflict ? t('patients.form.conflict') : saveErrorMessage(t, update.error)}</span>
+              {reloadError && <span className="block">{errorMessage(t, reloadError)}</span>}
+            </ErrorBox>
           )
         }
         onSave={(fields, done) =>

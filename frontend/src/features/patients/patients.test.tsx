@@ -644,3 +644,12 @@ describe('patient page layout', () => {
     expect(rows[1].textContent).toBe('Improving.Nov 28, 2026Signed')
   })
 })
+
+describe('patient list', () => {
+  it('shows initials that screen readers skip, so a row is named by the patient and the MRN only', async () => {
+    patientBackend()
+    renderApp('/patients')
+    const row = await screen.findByRole('link', { name: /^Omar\s*Khalil\s*MRN-000001$/ })
+    expect(within(row).getByText('OK').getAttribute('aria-hidden')).toBe('true')
+  })
+})
