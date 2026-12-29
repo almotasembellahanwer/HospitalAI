@@ -1,45 +1,10 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { dateOfBirthRange, fieldsOf, hasErrors, validate, type FormErrors, type FormValues } from './patientValues'
 import type { PatientFields } from './patientsApi'
-
-const inputClass = 'rounded border p-2'
-
-type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby': string | undefined }
-
-type FieldProps = {
-  label: string
-  hint?: string
-  error?: string
-  children: (props: ControlProps) => ReactNode
-}
-
-function Field({ label, hint, error, children }: FieldProps) {
-  const id = useId()
-  const hintId = hint ? `${id}-hint` : undefined
-  const errorId = error ? `${id}-error` : undefined
-  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
-      {children({ id, 'aria-invalid': error !== undefined, 'aria-describedby': describedBy })}
-      {hint && (
-        <span id={hintId} className="text-sm text-neutral-600">
-          {hint}
-        </span>
-      )}
-      {error && (
-        <span id={errorId} role="alert">
-          {error}
-        </span>
-      )}
-    </div>
-  )
-}
 
 type Props = {
   initial: FormValues
@@ -88,10 +53,10 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <fieldset disabled={saving} className="flex flex-col gap-4">
         <Field label={t('patients.form.firstName')} error={errorFor('firstName')}>
-          {(props) => <input {...props} {...bind('firstName')} dir="auto" className={inputClass} />}
+          {(props) => <input {...props} {...bind('firstName')} dir="auto" />}
         </Field>
         <Field label={t('patients.form.lastName')} error={errorFor('lastName')}>
-          {(props) => <input {...props} {...bind('lastName')} dir="auto" className={inputClass} />}
+          {(props) => <input {...props} {...bind('lastName')} dir="auto" />}
         </Field>
         <Field label={t('patients.form.dateOfBirth')} error={errorFor('dateOfBirth')}>
           {(props) => (
@@ -102,13 +67,13 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
               type="date"
               min={min}
               max={max}
-              className={inputClass}
+             
             />
           )}
         </Field>
         <Field label={t('patients.form.sex')} error={errorFor('sex')}>
           {(props) => (
-            <select {...props} {...bind('sex')} className={inputClass}>
+            <select {...props} {...bind('sex')}>
               <option value="" />
               {(['Female', 'Male'] as const).map((sex) => (
                 <option key={sex} value={sex}>
@@ -119,17 +84,17 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
           )}
         </Field>
         <Field label={t('patients.form.phone')} error={errorFor('phone')}>
-          {(props) => <input {...props} {...bind('phone')} type="tel" dir="ltr" className={inputClass} />}
+          {(props) => <input {...props} {...bind('phone')} type="tel" dir="ltr" />}
         </Field>
         <Field label={t('patients.allergies')} hint={t('patients.form.onePerLine')} error={errorFor('allergies')}>
-          {(props) => <textarea {...props} {...bind('allergies')} dir="auto" rows={4} className={inputClass} />}
+          {(props) => <textarea {...props} {...bind('allergies')} dir="auto" rows={4} />}
         </Field>
         <Field
           label={t('patients.conditions')}
           hint={t('patients.form.onePerLine')}
           error={errorFor('chronicConditions')}
         >
-          {(props) => <textarea {...props} {...bind('chronicConditions')} dir="auto" rows={4} className={inputClass} />}
+          {(props) => <textarea {...props} {...bind('chronicConditions')} dir="auto" rows={4} />}
         </Field>
       </fieldset>
       {problem}
@@ -138,11 +103,11 @@ export function PatientForm({ initial, unchangedIsSaved, cancelTo, saving, probl
           {saving ? t('common.saving') : t('common.save')}
         </Button>
         {saving ? (
-          <Button type="button" variant="outline" disabled>
+          <Button type="button" variant="second" disabled>
             {t('common.cancel')}
           </Button>
         ) : (
-          <Button asChild variant="outline">
+          <Button asChild variant="second">
             <Link to={cancelTo}>{t('common.cancel')}</Link>
           </Button>
         )}

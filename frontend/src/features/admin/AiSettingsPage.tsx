@@ -42,7 +42,7 @@ export function AiSettingsPage() {
           {providers.isError && !providers.data && (
             <div role="alert" className="flex items-center gap-3">
               <span>{failureMessage(t, providers.error)}</span>
-              <Button variant="outline" size="sm" onClick={() => void providers.refetch()}>
+              <Button variant="second" onClick={() => void providers.refetch()}>
                 {t('copilot.retry')}
               </Button>
             </div>

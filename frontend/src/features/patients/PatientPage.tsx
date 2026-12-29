@@ -39,7 +39,7 @@ export function PatientPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button asChild variant="outline">
+          <Button asChild variant="second">
             <Link to={`/patients/${id}/edit`}>{t('patients.edit')}</Link>
           </Button>
           <Button onClick={() => startVisit.mutate()} disabled={startVisit.isPending}>

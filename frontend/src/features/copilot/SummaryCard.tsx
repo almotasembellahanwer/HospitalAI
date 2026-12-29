@@ -38,7 +38,7 @@ export function SummaryCard({ patientId, patientVersion }: { patientId: string; 
     <section aria-busy={summary.isFetching} className="flex flex-col gap-2 rounded border p-4">
       <div className="flex items-center justify-between gap-4">
         <h2 className="font-semibold">{t('copilot.summaryTitle')}</h2>
-        <Button variant="outline" size="sm" disabled={summary.isFetching} onClick={requestSummary}>
+        <Button variant="second" disabled={summary.isFetching} onClick={requestSummary}>
           {summary.isError ? t('copilot.retry') : t('copilot.regenerate')}
         </Button>
       </div>

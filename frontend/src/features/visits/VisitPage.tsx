@@ -156,7 +156,7 @@ function VisitEditor({ visit, canEdit, onReload }: EditorProps) {
         <div role="alert" className="flex items-center gap-3">
           <span>{conflict ? t('visits.conflict') : errorMessage(t, error)}</span>
           {conflict && (
-            <Button variant="outline" size="sm" onClick={onReload}>
+            <Button variant="second" onClick={onReload}>
               {t('visits.reload')}
             </Button>
           )}
@@ -165,10 +165,10 @@ function VisitEditor({ visit, canEdit, onReload }: EditorProps) {
 
       {!readOnly && (
         <div className="flex gap-2">
-          <Button variant="outline" disabled={busy || text.rawNotes.trim() === ''} onClick={draftWithAi}>
+          <Button variant="second" disabled={busy || text.rawNotes.trim() === ''} onClick={draftWithAi}>
             {t('copilot.draft')}
           </Button>
-          <Button variant="outline" disabled={busy || !dirty} onClick={() => run(save)}>
+          <Button variant="second" disabled={busy || !dirty} onClick={() => run(save)}>
             {t('visits.save')}
           </Button>
           <Button disabled={busy || !complete} onClick={signNote}>

@@ -66,7 +66,7 @@ function PatientEditor({ patient, reloadError, onReload }: EditorProps) {
               <span>{conflict ? t('patients.form.conflict') : saveErrorMessage(t, update.error)}</span>
               {reloadError && <span>{errorMessage(t, reloadError)}</span>}
               {conflict && (
-                <Button type="button" variant="outline" size="sm" onClick={onReload}>
+                <Button type="button" variant="second" onClick={onReload}>
                   {t('visits.reload')}
                 </Button>
               )}

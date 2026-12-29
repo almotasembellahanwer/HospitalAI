@@ -39,7 +39,7 @@ export function AppShell({ role }: { role: Role }) {
         </nav>
         <div className="mt-auto flex flex-col gap-2">
           <LanguageSwitcher persist />
-          <Button variant="outline" onClick={signOut}>
+          <Button variant="second" onClick={signOut}>
             {t('nav.logout')}
           </Button>
         </div>

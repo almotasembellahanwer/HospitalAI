@@ -64,8 +64,7 @@ export function PatientsPage() {
       {data && pages > 1 && (
         <div className="flex items-center gap-3">
           <Button
-            variant="outline"
-            size="sm"
+            variant="second"
             disabled={query.page <= 1}
             onClick={() => setQuery({ ...query, page: query.page - 1 })}
           >
@@ -73,8 +72,7 @@ export function PatientsPage() {
           </Button>
           <span>{t('patients.pageOf', { page: query.page, pages })}</span>
           <Button
-            variant="outline"
-            size="sm"
+            variant="second"
             disabled={query.page >= pages}
             onClick={() => setQuery({ ...query, page: query.page + 1 })}
           >

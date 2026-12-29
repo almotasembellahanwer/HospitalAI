@@ -4,16 +4,18 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4.5 py-2 text-center font-semibold transition-[background-color,filter] hover:brightness-95 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-neutral-900 text-white hover:bg-neutral-800',
-        outline: 'border border-neutral-300 bg-white hover:bg-neutral-100',
+        main: 'bg-main text-white',
+        second: 'bg-pale text-deep',
+        plain: 'text-deep hover:bg-pale',
+        onBanner: 'border-[1.5px] border-banner-line text-white hover:bg-deep',
+        onBannerMain: 'bg-white text-deep',
       },
-      size: { default: 'h-9 px-4 py-2', sm: 'h-8 px-3' },
     },
-    defaultVariants: { variant: 'default', size: 'default' },
+    defaultVariants: { variant: 'main' },
   },
 )
 
@@ -23,7 +25,7 @@ export interface ButtonProps
   asChild?: boolean
 }
 
-export function Button({ className, variant, size, asChild = false, ...props }: ButtonProps) {
+export function Button({ className, variant, asChild = false, ...props }: ButtonProps) {
   const Comp = asChild ? Slot : 'button'
-  return <Comp className={cn(buttonVariants({ variant, size }), className)} {...props} />
+  return <Comp className={cn(buttonVariants({ variant }), className)} {...props} />
 }

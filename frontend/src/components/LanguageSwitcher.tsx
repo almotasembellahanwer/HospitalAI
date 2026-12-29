@@ -34,7 +34,7 @@ export function LanguageSwitcher({ persist }: { persist: boolean }) {
 
   return (
     <div className="flex items-center gap-2">
-      <Button variant="outline" onClick={change} disabled={pending}>
+      <Button variant="second" onClick={change} disabled={pending}>
         {t(`language.${target}`)}
       </Button>
       {failed && <span role="alert">{t('language.changeFailed')}</span>}
