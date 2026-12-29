@@ -35,7 +35,7 @@ export function LanguageSwitcher({ persist, className }: { persist: boolean; cla
   }
 
   return (
-    <div className={cn('flex flex-col items-end gap-2', className)}>
+    <div className={cn('flex flex-col gap-2', className)}>
       <Button variant="second" onClick={change} disabled={pending} className="max-md:bg-white">
         {t(`language.${target}`)}
       </Button>

@@ -570,3 +570,77 @@ describe('patient form while saving or offline', () => {
     expect(errorOf(form.dateOfBirth)).toBe(form.dateRange)
   })
 })
+
+describe('patient page layout', () => {
+  async function openOmar(patch: Partial<Patient> = {}) {
+    const { server } = patientBackend()
+    server.patient = { ...omar, ...patch }
+    const view = renderApp('/patients/p1')
+    await screen.findByRole('heading', { level: 1 })
+    return view
+  }
+  const sectionOf = (title: string) => screen.getByRole('heading', { name: title }).closest('section')!
+
+  afterEach(() => vi.useRealTimers())
+
+  it('shows the banner, allergies, conditions, summary and visits in that order', async () => {
+    const { container } = await openOmar()
+    const headings = [...container.querySelectorAll('main h1, main h2')].map((heading) => heading.textContent)
+    expect(headings).toEqual([
+      'Omar Khalil',
+      en.patients.allergies,
+      en.patients.conditions,
+      en.copilot.summaryTitle,
+      en.visits.history,
+    ])
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  })
+
+  it('puts the identity, the age and both actions in the banner', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 29, 12))
+    await openOmar()
+    const banner = within(screen.getByRole('heading', { level: 1 }).closest('header')!)
+    for (const text of ['MRN-000001', 'Apr 12, 1961', '65 years', 'Male']) expect(banner.getByText(text)).toBeTruthy()
+    for (const term of [en.patients.mrn, form.dateOfBirth, en.patients.age, form.sex]) {
+      expect(banner.getByText(term)).toBeTruthy()
+    }
+    expect(banner.getByText('OK').getAttribute('aria-hidden')).toBe('true')
+    expect(banner.getByRole('link', { name: en.patients.edit })).toBeTruthy()
+    expect(banner.getByRole('button', { name: en.visits.start })).toBeTruthy()
+  })
+
+  it('says none recorded without a warning icon when there are no allergies or conditions', async () => {
+    await openOmar({ allergies: [], chronicConditions: [] })
+    for (const title of [en.patients.allergies, en.patients.conditions]) {
+      expect(within(sectionOf(title)).getByText(en.patients.none)).toBeTruthy()
+    }
+    expect(sectionOf(en.patients.allergies).querySelector('svg')).toBeNull()
+  })
+
+  it('lists all allergies in one text and each condition on its own', async () => {
+    await openOmar({ allergies: ['Penicillin', 'Dust'], chronicConditions: ['Asthma', 'Hypertension'] })
+    expect(within(sectionOf(en.patients.allergies)).getByText('Penicillin, Dust')).toBeTruthy()
+    expect(sectionOf(en.patients.allergies).querySelector('svg')).toBeTruthy()
+    const conditions = within(sectionOf(en.patients.conditions)).getAllByRole('listitem')
+    expect(conditions.map((item) => item.textContent)).toEqual(['Asthma', 'Hypertension'])
+  })
+
+  it('marks each visit with its status in words and leaves out an empty assessment', async () => {
+    const { backend } = patientBackend()
+    const visit = { doctorId: 'd1', signedAt: null }
+    backend.routes['GET /api/patients/p1/visits'] = () =>
+      Response.json([
+        { ...visit, id: 'v2', assessment: '', status: 'Draft', createdAt: '2026-12-28T10:00:00Z' },
+        { ...visit, id: 'v1', assessment: 'Improving.', status: 'Signed', createdAt: '2026-11-28T10:00:00Z' },
+      ])
+    renderApp('/patients/p1')
+    const rows = await waitFor(() => {
+      const links = within(sectionOf(en.visits.history)).getAllByRole('link')
+      expect(links).toHaveLength(2)
+      return links
+    })
+    expect(rows[0].textContent).toBe('Dec 28, 2026Draft')
+    expect(rows[1].textContent).toBe('Improving.Nov 28, 2026Signed')
+  })
+})

@@ -11,6 +11,8 @@ const rgb = {
   white: 'rgb(255, 255, 255)',
   ink: 'rgb(22, 35, 61)',
   main: 'rgb(11, 92, 213)',
+  danger: 'rgb(217, 45, 49)',
+  draftPale: 'rgb(255, 248, 230)',
 }
 
 type Language = (typeof languages)[number]
@@ -32,7 +34,83 @@ const home: Screen = {
   ready: (page) => page.getByRole('heading', { level: 1 }),
 }
 
-const screens: Screen[] = [home]
+const visit = (id: string, createdAt: string, assessment: string, status: 'Draft' | 'Signed') => ({
+  id,
+  doctorId: 'd1',
+  assessment,
+  status,
+  createdAt,
+  signedAt: status === 'Signed' ? createdAt : null,
+})
+
+const patients = {
+  en: {
+    firstName: 'Omar',
+    lastName: 'Khalil',
+    mrn: 'MRN-000001',
+    dateOfBirth: '1961-04-12',
+    sex: 'Male',
+    allergies: ['Penicillin'],
+    chronicConditions: ['Hypertension', 'Type 2 diabetes'],
+    summary:
+      'A 65-year-old man with hypertension and type 2 diabetes, allergic to penicillin. Blood pressure fell from 158/94 in June to 132/80 in November after amlodipine was started, and HbA1c improved from 8.4% to 7.8%. Amlodipine was reduced to 5 mg in November because of ankle swelling, and losartan 50 mg was added. A potassium check was planned 2 weeks later.',
+    visits: [
+      visit('v4', '2026-12-28T09:00:00Z', 'Cough for 3 days, likely viral.', 'Draft'),
+      visit('v3', '2026-11-28T09:00:00Z', 'Hypertension controlled. Oedema likely from amlodipine.', 'Signed'),
+      visit('v2', '2026-08-30T09:00:00Z', 'Both conditions improving.', 'Signed'),
+      visit('v1', '2026-06-01T09:00:00Z', 'Uncontrolled hypertension and type 2 diabetes.', 'Signed'),
+    ],
+  },
+  ar: {
+    firstName: 'ليلى',
+    lastName: 'حداد',
+    mrn: 'MRN-000002',
+    dateOfBirth: '1994-09-03',
+    sex: 'Female',
+    allergies: ['الأسبرين'],
+    chronicConditions: ['الربو'],
+    summary:
+      'مريضة عمرها 32 سنة مصابة بالربو ولديها حساسية من الأسبرين. في يوليو كان الربو غير مضبوط جيدا مع صفير ليلي مرتين أسبوعيا، فبدأ العلاج ببوديزونيد استنشاقي. تحسنت الأعراض في سبتمبر، وفي زيارة 8 ديسمبر لم تكن هناك أعراض ليلية وكان الأكسجين 99%. الخطة هي الاستمرار على الجرعة نفسها والمراجعة بعد 3 أشهر.',
+    visits: [
+      visit('v4', '2026-12-28T09:00:00Z', 'زكام خفيف دون أعراض صدرية.', 'Draft'),
+      visit('v3', '2026-12-08T09:00:00Z', 'الربو مضبوط.', 'Signed'),
+      visit('v2', '2026-09-29T09:00:00Z', 'الربو مضبوط جزئيا.', 'Signed'),
+      visit('v1', '2026-07-21T09:00:00Z', 'ربو غير مضبوط جيدا.', 'Signed'),
+    ],
+  },
+}
+
+const patientRecord = (language: Language, patch: object = {}) => {
+  const fields = Object.entries(patients[language]).filter(([key]) => key !== 'summary' && key !== 'visits')
+  return { ...Object.fromEntries(fields), id: 'p1', phone: null, version: 1, ...patch }
+}
+
+const events = (job: object): Reply => (route) =>
+  route.fulfill({
+    contentType: 'text/event-stream',
+    body: `retry: 600000\ndata: ${JSON.stringify(job)}\n\n`,
+  })
+
+const summaryJob = (job: object): Api => ({
+  'POST /api/patients/p1/ai/summary': { status: 202, body: { jobId: 's1' } },
+  'GET /api/ai/jobs/s1/events': events(job),
+})
+
+const patientPage: Screen = {
+  name: 'patient page',
+  path: '/patients/p1',
+  api: (language) => ({
+    'GET /api/patients/p1': { body: patientRecord(language) },
+    'GET /api/patients/p1/visits': { body: patients[language].visits },
+    ...summaryJob({
+      status: 'Completed',
+      result: { summary: patients[language].summary, visitsUsed: 3, model: 'Qwen3.5-4B' },
+    }),
+  }),
+  ready: (page) => page.locator('section[aria-busy="false"]'),
+}
+
+const screens: Screen[] = [home, patientPage]
 
 let unanswered: string[] = []
 
@@ -99,6 +177,8 @@ const box = async (locator: Locator) => (await locator.boundingBox())!
 
 const style = (locator: Locator, property: string) =>
   locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property)
+
+const never: Reply = () => new Promise<void>(() => {})
 
 async function tabThrough(page: Page) {
   const count = await page.locator('a[href], button:enabled, input, select, textarea').count()
@@ -275,4 +355,167 @@ test.describe('shell', () => {
       expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
     })
   }
+})
+
+test.describe('patient page', () => {
+  const t = en
+  const section = (page: Page, title: string) =>
+    page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  const banner = (page: Page) => page.locator('header[data-on-banner]')
+  const allergies = (page: Page) => section(page, t.patients.allergies)
+  const summary = (page: Page) => section(page, t.copilot.summaryTitle)
+  const history = (page: Page) => section(page, t.visits.history)
+  const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+  const withPatient = (patch: object): Api => ({ 'GET /api/patients/p1': { body: patientRecord('en', patch) } })
+
+  for (const language of languages) {
+    test(`puts allergies and conditions in a 260 px side column from 1024, ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1024, height: 800 })
+      await open(page, patientPage, language)
+      const side = await box(section(page, texts[language].patients.allergies))
+      const wide = await box(page.locator('section[aria-busy]'))
+      expect(side.width).toBe(260)
+      expect(side.y).toBe(wide.y)
+      expect(side.x > wide.x).toBe(language === 'en')
+
+      await page.setViewportSize({ width: 1023, height: 800 })
+      const stacked = await box(section(page, texts[language].patients.allergies))
+      expect(stacked.width).toBe((await box(banner(page))).width)
+      expect((await box(page.locator('section[aria-busy]'))).y).toBeGreaterThan(stacked.y)
+    })
+  }
+
+  for (const [name, reply, text] of [
+    ['loading', never, t.errors.loading],
+    ['failed', { status: 500 }, t.login.failed],
+    ['not found', { status: 404 }, t.errors.notFound],
+  ] as const) {
+    test(`shows that the patient is ${name}`, async ({ page }) => {
+      const api: Api = { 'GET /api/patients/p1': reply, 'GET /api/patients/p1/visits': { body: [] } }
+      await open(page, { ...patientPage, ready: () => page.getByText(text) }, 'en', { api })
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+    })
+  }
+
+  test('shows allergies in white on solid red, right after the banner', async ({ page }) => {
+    await page.setViewportSize(phone)
+    await open(page, patientPage)
+    expect(await style(allergies(page), 'background-color')).toBe(rgb.danger)
+    expect(await style(allergies(page).getByText('Penicillin'), 'color')).toBe(rgb.white)
+    const gap = (await box(allergies(page))).y - (await box(banner(page))).y - (await box(banner(page))).height
+    expect(gap).toBeGreaterThan(0)
+    expect(gap).toBeLessThanOrEqual(24)
+  })
+
+  test('shows no allergies on a white card', async ({ page }) => {
+    await open(page, patientPage, 'en', { api: withPatient({ allergies: [] }) })
+    expect(await style(allergies(page), 'background-color')).toBe(rgb.white)
+  })
+
+  test('grows to show 20 allergies of 100 characters', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const many = Array.from({ length: 20 }, (_, i) => `${i}`.padEnd(100, 'x'))
+    await open(page, patientPage, 'en', { api: withPatient({ allergies: many }) })
+    const clipped = await allergies(page).evaluate((e) => e.scrollHeight - e.clientHeight + e.scrollWidth - e.clientWidth)
+    expect(clipped).toBe(0)
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+  })
+
+  for (const width of [320, 1280]) {
+    test(`breaks a very long name inside the banner and never splits the age at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await open(page, patientPage, 'en', { api: withPatient({ firstName: 'x'.repeat(100) }) })
+      const name = await box(heading(page))
+      const card = await box(banner(page))
+      expect(name.x + name.width).toBeLessThanOrEqual(card.x + card.width)
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+      const age = banner(page).getByText(/^\d+ years$/)
+      expect(await age.evaluate((e) => e.getClientRects().length)).toBe(1)
+    })
+  }
+
+  test('turns Start visit off while it runs and shows its failure below the allergies', async ({ page }) => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.setViewportSize(phone)
+    await open(page, patientPage, 'en', {
+      api: { 'POST /api/visits': (route) => held.then(() => route.fulfill({ status: 500 })) },
+    })
+    const start = page.getByRole('button', { name: t.visits.start })
+    await start.click()
+    await expect(start).toBeDisabled()
+    release()
+    const error = page.getByRole('alert')
+    await expect(error).toHaveText(t.login.failed)
+    const below = await box(allergies(page))
+    expect((await box(error)).y).toBeGreaterThanOrEqual(below.y + below.height)
+    expect((await box(section(page, t.patients.conditions))).y).toBeGreaterThan((await box(error)).y)
+  })
+
+  for (const [name, job, text] of [
+    ['waiting in the queue', { status: 'Queued', position: 2 }, t.copilot.queued.replace('{{position}}', '2')],
+    ['being made', { status: 'Running', position: null }, t.copilot.summarizing],
+  ] as const) {
+    test(`shows a summary that is ${name}`, async ({ page }) => {
+      const api = summaryJob(job)
+      await open(page, { ...patientPage, ready: () => page.getByText(text) }, 'en', { api })
+      await expect(summary(page)).toHaveAttribute('aria-busy', 'true')
+      await expect(summary(page).getByRole('button', { name: t.copilot.regenerate })).toBeDisabled()
+      await expect(summary(page).getByRole('status').locator('svg')).toBeVisible()
+      await expect(page.getByRole('link', { name: t.patients.edit })).toBeEnabled()
+    })
+  }
+
+  for (const [name, status, code, text] of [
+    ['the AI is down', 503, 'ai_unavailable', t.copilot.unavailable],
+    ['there are too many requests', 429, 'ai_jobs.too_many', t.copilot.tooMany],
+  ] as const) {
+    test(`offers to try the summary again when ${name}`, async ({ page }) => {
+      const api: Api = { 'POST /api/patients/p1/ai/summary': { status, body: { title: 'x', code } } }
+      await open(page, patientPage, 'en', { api })
+      await expect(summary(page).getByRole('alert')).toHaveText(text)
+      await expect(summary(page).getByRole('button', { name: t.copilot.retry })).toBeEnabled()
+      await expect(page.getByRole('button', { name: t.visits.start })).toBeEnabled()
+    })
+  }
+
+  test('colours draft rows yellow and signed rows white', async ({ page }) => {
+    await open(page, patientPage)
+    const rows = history(page).getByRole('link')
+    expect(await style(rows.first(), 'background-color')).toBe(rgb.draftPale)
+    expect(await style(rows.nth(1), 'background-color')).toBe(rgb.white)
+  })
+
+  test('cuts a long assessment after two lines', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const long = visit('v1', '2026-06-01T09:00:00Z', 'Long assessment. '.repeat(470), 'Signed')
+    await open(page, patientPage, 'en', { api: { 'GET /api/patients/p1/visits': { body: [long] } } })
+    const text = history(page).getByText(/^Long assessment/)
+    const lineHeight = parseFloat(await style(text, 'line-height'))
+    expect((await box(text)).height).toBeLessThanOrEqual(lineHeight * 2 + 1)
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+  })
+
+  for (const [name, reply, text] of [
+    ['loading', never, t.errors.loading],
+    ['failed', { status: 500 }, t.login.failed],
+    ['empty', { body: [] }, t.visits.none],
+  ] as const) {
+    test(`shows visits that are ${name} inside their card`, async ({ page }) => {
+      await open(page, patientPage, 'en', { api: { 'GET /api/patients/p1/visits': reply } })
+      await expect(history(page).getByText(text)).toBeVisible()
+    })
+  }
+
+  test('ends above the bottom bar on a phone', async ({ page }) => {
+    await page.setViewportSize(phone)
+    await open(page, patientPage)
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const end = await box(history(page))
+    const bar = await box(page.getByRole('navigation'))
+    expect(bar.y + bar.height).toBe(phone.height)
+    expect(end.y + end.height).toBeLessThanOrEqual(bar.y)
+  })
 })

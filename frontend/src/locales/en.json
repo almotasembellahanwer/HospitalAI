@@ -33,6 +33,8 @@
   },
   "common": { "save": "Save", "saving": "Saving...", "cancel": "Cancel" },
   "patients": {
+    "mrn": "MRN",
+    "age": "Age",
     "search": "Search by name or MRN",
     "searchSubmit": "Search",
     "empty": "No patients found.",
