@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { ErrorBox } from '@/components/ui/notice'
 import { authApi, meKey, type Me } from '@/features/auth/authApi'
 import { setLanguage, type Language } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 
-export function LanguageSwitcher({ persist }: { persist: boolean }) {
+export function LanguageSwitcher({ persist, className }: { persist: boolean; className?: string }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [failed, setFailed] = useState(false)
@@ -33,11 +35,11 @@ export function LanguageSwitcher({ persist }: { persist: boolean }) {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Button variant="second" onClick={change} disabled={pending}>
+    <div className={cn('flex flex-col items-end gap-2', className)}>
+      <Button variant="second" onClick={change} disabled={pending} className="max-md:bg-white">
         {t(`language.${target}`)}
       </Button>
-      {failed && <span role="alert">{t('language.changeFailed')}</span>}
+      {failed && <ErrorBox className="max-md:order-last max-md:basis-full">{t('language.changeFailed')}</ErrorBox>}
     </div>
   )
 }

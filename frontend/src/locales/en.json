@@ -1,5 +1,4 @@
 {
-  "app": { "title": "HospitalAI" },
   "home": { "welcome": "Welcome" },
   "language": { "en": "English", "ar": "Arabic", "changeFailed": "Could not change the language. Try again." },
   "login": {
@@ -18,7 +17,8 @@
     "doctorHome": "Home",
     "patients": "Patients",
     "aiSettings": "AI settings",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "roles": { "Doctor": "Doctor", "Admin": "Admin" }
   },
   "pages": {
     "doctorHome": "Doctor home",

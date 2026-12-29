@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUnauthenticatedHandler } from '@/lib/api'
 import { initI18n, languageStorageKey, setLanguage } from '@/lib/i18n'
@@ -150,5 +150,61 @@ describe('language switcher', () => {
     fireEvent.click(screen.getByRole('button', { name: 'تسجيل الدخول' }))
     await screen.findByRole('heading', { name: 'Doctor home' })
     expect(document.documentElement.lang).toBe('en')
+  })
+})
+
+describe('shell', () => {
+  it('has one navigation, one link per page, one language button and one sign out button', async () => {
+    createBackend(doctor)
+    renderApp('/')
+    await screen.findByRole('heading', { name: 'Doctor home' })
+    expect(screen.getAllByRole('navigation')).toHaveLength(1)
+    for (const name of ['Home', 'Patients']) {
+      expect(within(nav()).getAllByRole('link', { name })).toHaveLength(1)
+      expect(screen.getAllByRole('link', { name })).toHaveLength(1)
+    }
+    expect(screen.getAllByRole('button', { name: 'Arabic' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1)
+  })
+
+  it('shows the brand, the signed-in name and the role', async () => {
+    createBackend({ ...doctor, fullName: 'Doctor User' })
+    const { container } = renderApp('/')
+    await screen.findByRole('heading', { name: 'Doctor home' })
+    const shell = within(container.querySelector('aside')!)
+    expect(shell.getByText('Hospital').parentElement!.textContent).toBe('HospitalAI')
+    expect(shell.getByText('Doctor User')).toBeTruthy()
+    expect(shell.getByText('Doctor')).toBeTruthy()
+  })
+
+  it('hides every icon from screen readers', async () => {
+    createBackend(doctor)
+    const { container } = renderApp('/')
+    await screen.findByRole('heading', { name: 'Doctor home' })
+    const icons = [...container.querySelectorAll('svg')]
+    expect(icons.length).toBeGreaterThan(0)
+    expect(icons.filter((icon) => icon.getAttribute('aria-hidden') !== 'true')).toEqual([])
+  })
+
+  const current = () => within(nav()).queryAllByRole('link', { current: 'page' }).map((link) => link.textContent)
+
+  it.each([
+    ['/', ['Home']],
+    ['/patients', ['Patients']],
+    ['/patients/new', ['Patients']],
+    ['/patients/p1', ['Patients']],
+    ['/patients/p1/edit', ['Patients']],
+    ['/visits/v1', []],
+  ])('marks the current page on %s', async (path, marked) => {
+    const backend = createBackend(doctor)
+    const pending = () => new Promise<Response>(() => {})
+    backend.routes['GET /api/patients?search=&page=1'] = pending
+    backend.routes['GET /api/patients/p1'] = pending
+    backend.routes['GET /api/patients/p1/visits'] = pending
+    backend.routes['POST /api/patients/p1/ai/summary'] = pending
+    backend.routes['GET /api/visits/v1'] = pending
+    renderApp(path)
+    await waitFor(() => expect(nav()).toBeTruthy())
+    expect(current()).toEqual(marked)
   })
 })

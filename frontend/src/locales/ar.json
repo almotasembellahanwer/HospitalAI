@@ -1,5 +1,4 @@
 {
-  "app": { "title": "HospitalAI" },
   "home": { "welcome": "مرحبا" },
   "language": { "en": "الإنجليزية", "ar": "العربية", "changeFailed": "تعذر تغيير اللغة. حاول مرة أخرى." },
   "login": {
@@ -18,7 +17,8 @@
     "doctorHome": "الرئيسية",
     "patients": "المرضى",
     "aiSettings": "إعدادات الذكاء الاصطناعي",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "roles": { "Doctor": "طبيب", "Admin": "مدير النظام" }
   },
   "pages": {
     "doctorHome": "الصفحة الرئيسية للطبيب",
