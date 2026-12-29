@@ -140,7 +140,50 @@ const editPatient: Screen = {
   ready: (page) => page.locator('form textarea').last(),
 }
 
-const screens: Screen[] = [home, patientPage, patientList, newPatient, editPatient]
+const visitText = {
+  en: {
+    rawNotes: 'cough 3 days, no fever, chest clear',
+    subjective: 'Cough for 3 days without fever.',
+    objective: 'Chest clear. Temperature 36.8.',
+    assessment: 'Likely viral upper respiratory infection.',
+    plan: 'Fluids and rest. Return if fever starts.',
+  },
+  ar: {
+    rawNotes: 'سعال منذ 3 أيام دون حرارة',
+    subjective: 'سعال منذ 3 أيام دون حرارة.',
+    objective: 'الصدر سليم. الحرارة 36.8.',
+    assessment: 'التهاب فيروسي في الجهاز التنفسي العلوي على الأرجح.',
+    plan: 'سوائل وراحة. المراجعة عند ظهور حرارة.',
+  },
+}
+
+const visitRecord = (language: Language, patch: object = {}) => ({
+  id: 'v1',
+  patientId: 'p1',
+  doctorId: 'd1',
+  ...visitText[language],
+  status: 'Draft',
+  aiDrafted: true,
+  aiModel: 'Qwen3.5-4B',
+  createdAt: '2026-12-28T09:00:00Z',
+  signedAt: null,
+  version: 1,
+  ...patch,
+})
+
+const signed = { status: 'Signed', signedAt: '2026-12-28T10:00:00Z' }
+
+const visitScreen = (name: string, patch: object = {}): Screen => ({
+  name,
+  path: '/visits/v1',
+  api: (language) => ({ 'GET /api/visits/v1': { body: visitRecord(language, patch) } }),
+  ready: (page) => page.locator('textarea').last(),
+})
+
+const visitDraft = visitScreen('visit draft')
+const visitSigned = visitScreen('signed visit', signed)
+
+const screens: Screen[] = [home, patientPage, patientList, newPatient, editPatient, visitDraft, visitSigned]
 
 let unanswered: string[] = []
 
@@ -650,5 +693,65 @@ test.describe('patient form', () => {
     const text = await box(page.getByText(en.patients.form.conflict))
     const reload = await box(page.getByRole('button', { name: en.visits.reload }))
     expect(reload.y).toBeGreaterThanOrEqual(text.y + text.height)
+  })
+})
+
+test.describe('visit page', () => {
+  const fields = (page: Page) => page.locator('textarea')
+  const buttons = (page: Page) =>
+    [en.copilot.draft, en.visits.save, en.visits.sign].map((name) => page.getByRole('button', { name, exact: true }))
+
+  for (const [name, reply, text] of [
+    ['loading', never, en.errors.loading],
+    ['failed', { status: 500 }, en.login.failed],
+    ['not found', { status: 404 }, en.errors.notFound],
+  ] as const) {
+    test(`shows that the visit is ${name}`, async ({ page }) => {
+      const api: Api = { 'GET /api/visits/v1': reply }
+      await open(page, { ...visitDraft, ready: (p) => p.getByText(text) }, 'en', { api })
+      await expect(fields(page)).toHaveCount(0)
+    })
+  }
+
+  test('puts a signed note on a grey ground, read-only, in ink, with no actions', async ({ page }) => {
+    await open(page, visitSigned)
+    for (const field of await fields(page).all()) {
+      await expect(field).not.toBeEditable()
+      expect(await style(field, 'background-color')).toBe('rgb(237, 242, 249)')
+      expect(await style(field, 'color')).toBe(rgb.ink)
+    }
+    for (const button of buttons(page)) await expect(button).toHaveCount(0)
+  })
+
+  test('puts pale yellow behind the SOAP fields of an AI draft only', async ({ page }) => {
+    await open(page, visitDraft)
+    const ground = (label: string) =>
+      page.getByLabel(label).evaluate((field) => getComputedStyle(field.closest('.shadow-card')!).backgroundColor)
+    expect(await ground(en.visits.fields.plan)).toBe(rgb.draftPale)
+    expect(await ground(en.visits.fields.rawNotes)).toBe(rgb.white)
+    await expect(page.getByText(en.copilot.badge, { exact: true })).toBeVisible()
+  })
+
+  test('scrolls 8000 characters inside the field', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, visitDraft, 'en', {
+      api: { 'GET /api/visits/v1': { body: visitRecord('en', { plan: 'x'.repeat(8000) }) } },
+    })
+    const plan = page.getByLabel(en.visits.fields.plan)
+    expect(await plan.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true)
+    expect(await plan.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0)
+  })
+
+  test('wraps the three buttons at 320 in Arabic, each fully readable', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await open(page, visitDraft, 'ar')
+    for (const name of [ar.copilot.draft, ar.visits.save, ar.visits.sign]) {
+      const button = page.getByRole('button', { name, exact: true })
+      expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      const shape = await box(button)
+      expect(shape.x).toBeGreaterThanOrEqual(0)
+      expect(shape.x + shape.width).toBeLessThanOrEqual(320)
+    }
   })
 })
