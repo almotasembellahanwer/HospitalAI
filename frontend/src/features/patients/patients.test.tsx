@@ -641,7 +641,7 @@ describe('patient page layout', () => {
       return links
     })
     expect(rows[0].textContent).toBe('Dec 28, 2026Draft')
-    expect(rows[1].textContent).toBe('Improving.Nov 28, 2026Signed')
+    expect(rows[1].textContent).toBe('Nov 28, 2026Improving.Signed')
   })
 })
 

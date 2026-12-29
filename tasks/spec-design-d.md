@@ -61,7 +61,7 @@ Every state in the tables below also needs **Eye** for its look, even when anoth
 | P1.1 | Text contrast | At least 4.5:1 for each colour pair in "Colours" | New unit (the pairs); Eye and Impeccable `detect` (that only these pairs are used) |
 | P1.2 | Field borders, icons with a meaning, focus ring | At least 3:1 against what is next to them | New unit (the pairs); Eye |
 | P1.3 | Widths 320, 390, 640, 700, 768 and 1280 px, English and Arabic | No sideways page scroll. 640 px is the same as 1280 px at 200% zoom | Browser |
-| P1.4 | Only the text size is made larger | Text wraps; nothing is cut off or covered | Eye |
+| P1.4 | Only the text size is made larger | Text wraps; nothing is cut off or covered | Browser (twice the size, 320 and 390 px); Eye |
 | P1.5 | Buttons, links, inputs and selects | At least 44 px high. Icon-only buttons are also 44 px wide | Browser |
 | P1.6 | Keyboard focus | A 3 px ring on every control, with a gap of at least 2 px between the ring and the control. Dark on light areas, white on the blue banner. The bottom bar never hides the focused control | Browser (ring colour, width and gap; the control is not hidden); Eye |
 | P1.7 | Hover | Slightly darker; nothing moves | Eye |
@@ -234,6 +234,7 @@ Every state in the tables below also needs **Eye** for its look, even when anoth
 | draft | #ffcf5c, #fff8e6 | draft label, draft row | with ink, see above |
 | quiet grey | #edf2f9 | read-only fields, "Signed" | - |
 | field border | #7a8aa5 | inputs | 3.5 on white |
+| line, banner line, selection | #e3ebf6, #a9c9f8, #bcd7fb | lines between rows, border of Edit on the banner, selected text | - |
 
 - **Danger is never a text colour.** #d92d31 on the ground is only 4.3:1. Errors use #b3261e. Text on the red block is pure white; pale blue there is only 4.1:1.
 - **Focus ring.** Ink on light areas. On the blue banner it is white, because ink on blue is only 2.6:1.
@@ -246,7 +247,7 @@ Every state in the tables below also needs **Eye** for its look, even when anoth
 
 ### Structure
 
-- **Shared parts:** Button (main, second, plain, on-banner), Card, Field, error box, loading line. Field moves out of the patient form, so sign-in uses it too. Labels stay the same.
+- **Shared parts:** Button (main, second, plain, white, on-banner), Card, Field, error box, loading line. Field moves out of the patient form, so sign-in uses it too. Labels stay the same.
 - **Shell:** one block of HTML. Below `md`, CSS places the same links at the bottom of the screen. On a phone the Tab key therefore reaches the links before the language button. This is the cost of having each link once.
 - **Patient page order** is the HTML order. Wide screens only place cards in columns.
 - **Age** is a small function beside the date formatting. It takes the date of birth and "now". The text comes from the browser's `Intl.NumberFormat` with a unit, which knows the Arabic plural forms. Text keys with plurals would break the test that both languages have the same keys.
@@ -313,7 +314,7 @@ No change to `package.json`, `nginx.conf`, the backend or the AI service.
 - The contrast test reads the token values from `src/index.css` and checks the pairs in "Colours". It cannot know which pair a screen uses.
 - **By eye,** in English and Arabic, at 390 and 1280 px: each screen and each state marked Eye. Once on a real phone or simulator: P2.5 and P2.6.
 - **README pictures:** run `e2e/screenshots.spec.ts` with `E2E_SCREENSHOTS=1` against the real model. Mary Collins has no allergies, so the first picture shows the neutral card.
-- No automatic test covers P5.6 (no change in behaviour) and the rows marked only Eye: P1.4, P1.7, P1.12, P2.5, P2.6, P2.14, P4.5 and P7.12.
+- No automatic test covers P5.6 (no change in behaviour) and the rows marked only Eye: P1.7, P1.12, P2.5, P2.6, P2.14, P4.5 and P7.12.
 
 ## Out of Scope
 
@@ -342,7 +343,7 @@ web
 
 ## Product Purpose
 
-HospitalAI helps doctors with paperwork. The AI summarizes a patient's history and turns rough notes into a structured SOAP note. The doctor edits and signs it. Nothing the AI writes is saved on its own.
+HospitalAI helps doctors with paperwork. The AI summarizes a patient's history and turns rough notes into a structured SOAP note. The doctor edits and signs it. Nothing the AI writes enters the patient record on its own.
 
 ## Positioning
 
@@ -359,7 +360,7 @@ The AI model runs on the owner's own computer, so clinical text is not sent to a
 - Built: patients, visit notes with signing, AI summaries, AI drafts, AI settings.
 - Not built yet: screens for appointments and user management.
 - A signed note cannot be changed.
-- AI text is labelled as an AI draft until the doctor signs.
+- An AI-drafted note is labelled as an AI draft until the doctor signs. A summary has the heading "AI history summary".
 - The app never adds a name, MRN, phone number or date of birth to an AI request.
 - Terms: MRN, SOAP note, visit, draft, signed.
 

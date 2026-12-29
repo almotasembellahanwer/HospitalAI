@@ -43,10 +43,10 @@ function HomeLink({ to, icon, tile, children }: HomeLinkProps) {
   return (
     <Card asChild className="flex min-h-22 items-center gap-4 hover:brightness-95">
       <Link to={to}>
-        <span className={cn('grid size-12 shrink-0 place-items-center rounded-[13px]', tile)}>
+        <span className={cn('grid size-[48px] shrink-0 place-items-center rounded-[13px]', tile)}>
           <Icon name={icon} size={24} />
         </span>
-        <span className="min-w-0 flex-1 text-lg leading-snug font-semibold">{children}</span>
+        <span className="min-w-0 flex-1 text-lg leading-snug font-semibold wrap-break-word">{children}</span>
         <Icon name="next" className="text-deep" />
       </Link>
     </Card>

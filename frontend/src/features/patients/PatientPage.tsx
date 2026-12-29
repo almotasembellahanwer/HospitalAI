@@ -56,7 +56,7 @@ export function PatientPage() {
               {visits.data && visits.data.length > 0 && (
                 <ul className="[&>li:last-child>a]:rounded-b-2xl">
                   {visits.data.map((visit) => (
-                    <li key={visit.id} className="border-t border-line">
+                    <li key={visit.id} className="@container border-t border-line">
                       <VisitRow visit={visit} />
                     </li>
                   ))}
@@ -100,12 +100,12 @@ function Banner({ patient, starting, onStartVisit }: BannerProps) {
           </bdi>
         </h1>
       </div>
-      <dl className="grid basis-full grid-cols-2 gap-x-4 gap-y-3 md:order-last md:flex md:flex-wrap md:gap-x-9 md:gap-y-2">
+      <dl className="grid basis-full grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-x-4 gap-y-3 md:order-last md:flex md:flex-wrap md:gap-x-9 md:gap-y-2">
         {facts.map(([term, value]) => (
-          <div key={term}>
+          <div key={term} className="min-w-0">
             <dt className="text-sm text-label">{term}</dt>
-            <dd className="font-semibold whitespace-nowrap">
-              <bdi>{value}</bdi>
+            <dd className="font-semibold wrap-anywhere">
+              <bdi className="inline-block">{value}</bdi>
             </dd>
           </div>
         ))}
@@ -198,23 +198,28 @@ function VisitRow({ visit }: { visit: VisitListItem }) {
     >
       <span
         className={cn(
-          'grid size-10 place-items-center rounded-[11px]',
+          'grid size-[40px] place-items-center rounded-[11px]',
           hasAssessment && 'row-span-2',
           draft ? 'bg-draft text-ink' : 'bg-pale text-deep',
         )}
       >
         <Icon name={draft ? 'edit' : 'check'} size={21} />
       </span>
+      <span className={cn('col-start-2 text-sm text-muted', hasAssessment && 'row-start-2')}>
+        {formatDate(visit.createdAt, i18n.language)}
+      </span>
       {hasAssessment && (
-        <span dir="auto" className="col-span-2 line-clamp-2 font-semibold wrap-anywhere sm:col-span-1">
+        <span
+          dir="auto"
+          className="col-span-2 col-start-2 row-start-1 line-clamp-2 font-semibold wrap-anywhere sm:col-span-1 sm:col-start-2"
+        >
           {visit.assessment}
         </span>
       )}
-      <span className="col-start-2 text-sm text-muted">{formatDate(visit.createdAt, i18n.language)}</span>
       <span
         className={cn(
-          'col-start-3 rounded-[9px] px-3 py-0.5 text-sm',
-          hasAssessment && 'sm:row-span-2 sm:row-start-1',
+          'col-start-3 rounded-[9px] px-3 py-0.5 text-sm @max-[14rem]:col-start-2 @max-[14rem]:row-start-3 @max-[14rem]:justify-self-start',
+          hasAssessment && 'row-start-2 sm:row-span-2 sm:row-start-1',
           draft ? 'bg-draft font-semibold text-ink' : 'bg-quiet font-medium text-muted',
         )}
       >

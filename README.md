@@ -115,7 +115,12 @@ GitHub runs all of these on every push, including the browser test with a stand-
 
 The browser tests need Chromium once: `npx playwright install chromium`. Each run adds a patient and visits to the demo data, and switches the AI model for a moment before restoring it.
 
+`design.spec.ts` checks the look of every page at several widths, in both languages. It uses made-up answers, so it also works without Docker: run `npm run build`, start `npm run preview`, then `E2E_URL=http://localhost:4173 npx playwright test design`.
+
 ## Not built yet
 Appointments and user management.
+
+## Fonts
+[Poppins](frontend/src/assets/fonts/OFL-Poppins.txt) and [Tajawal](frontend/src/assets/fonts/OFL-Tajawal.txt), under the SIL Open Font License 1.1. The app serves them itself.
 
 More detail: [specification](SPEC.md), [design decisions](docs/adr), [model comparison](docs/spikes).

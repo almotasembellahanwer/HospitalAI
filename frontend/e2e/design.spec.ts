@@ -285,6 +285,27 @@ const smallControls = (page: Page) =>
       .map(({ control, box }) => `${control.outerHTML.slice(0, 80)} is ${box.width}x${box.height}`),
   )
 
+const overlaps = (page: Page) =>
+  page.locator('aside bdi, aside button, main dt, main dd').evaluateAll((elements) => {
+    const texts = elements
+      .map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return { text: element.textContent, box: element.matches('button') ? element.getBoundingClientRect() : range.getBoundingClientRect() }
+      })
+      .filter(({ box }) => box.width > 0)
+    return texts.flatMap((a, i) =>
+      texts
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+            Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 8,
+        )
+        .map((b) => `${a.text} over ${b.text}`),
+    )
+  })
+
 const box = async (locator: Locator) => (await locator.boundingBox())!
 
 const style = (locator: Locator, property: string) =>
@@ -327,6 +348,16 @@ for (const screen of screens) {
           await page.setViewportSize({ width, height: 800 })
           expect(await sidewaysScroll(page), `sideways scroll at ${width}`).toBeLessThanOrEqual(0)
           expect(await smallControls(page), `small controls at ${width}`).toEqual([])
+        }
+      })
+
+      test('still fits a phone when the text is twice as large', async ({ page }) => {
+        await open(page, screen, language)
+        await page.addStyleTag({ content: 'html { font-size: 200% }' })
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 800 })
+          expect(await sidewaysScroll(page), `sideways scroll at ${width}`).toBeLessThanOrEqual(0)
+          expect(await overlaps(page), `texts over each other at ${width}`).toEqual([])
         }
       })
 
@@ -653,6 +684,7 @@ test.describe('patient page', () => {
   test('colours draft rows yellow and signed rows white', async ({ page }) => {
     await open(page, patientPage)
     const rows = history(page).getByRole('link')
+    await expect(rows.first()).toHaveAccessibleName(/^Dec 28, 2026 .*Draft$/)
     expect(await style(rows.first(), 'background-color')).toBe(rgb.draftPale)
     expect(await style(rows.nth(1), 'background-color')).toBe(rgb.white)
   })
@@ -817,6 +849,14 @@ test.describe('visit page', () => {
       expect(await style(field, 'color')).toBe(rgb.ink)
     }
     for (const button of buttons(page)) await expect(button).toHaveCount(0)
+  })
+
+  test('drops the AI draft label and the yellow once an AI draft is signed', async ({ page }) => {
+    await open(page, visitSigned)
+    await expect(page.getByText(en.visits.status.Signed, { exact: true })).toBeVisible()
+    await expect(page.getByText(en.copilot.badge, { exact: true })).toHaveCount(0)
+    const plan = page.getByLabel(en.visits.fields.plan)
+    expect(await plan.evaluate((field) => getComputedStyle(field.closest('.shadow-card')!).backgroundColor)).toBe(rgb.white)
   })
 
   test('puts pale yellow behind the SOAP fields of an AI draft only', async ({ page }) => {

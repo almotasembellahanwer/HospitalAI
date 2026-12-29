@@ -32,9 +32,9 @@ export function AppShell({ role }: { role: Role }) {
   }
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="min-h-dvh px-[max(env(safe-area-inset-left),env(safe-area-inset-right))] md:flex">
       <aside className="flex flex-wrap items-center gap-2 px-4 pt-4 md:sticky md:top-0 md:h-dvh md:w-58 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-6.5 md:overflow-y-auto md:bg-white md:py-6.5">
-        <div className="min-w-0 flex-1 md:flex-none md:px-2">
+        <div className="flex-auto md:flex-none md:px-2">
           <Brand />
         </div>
         <nav

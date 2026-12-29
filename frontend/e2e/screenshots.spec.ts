@@ -13,7 +13,11 @@ test('screenshots for the README @screenshots', async ({ page }) => {
     page,
     'R knee pain worse 1 wk after gardening. no fever, no locking. mild effusion, ROM 0-120, stable. OA flare. rest, topical diclofenac, physio, review 4 wks',
   )
-  await page.screenshot({ path: `${folder}/visit-draft-en.png`, fullPage: true })
+  const usual = page.viewportSize()!
+  await page.mouse.move(0, 0)
+  await page.setViewportSize({ ...usual, height: await page.evaluate(() => document.documentElement.scrollHeight) })
+  await page.screenshot({ path: `${folder}/visit-draft-en.png` })
+  await page.setViewportSize(usual)
 
   await openPatient(page, '\u0644\u064a\u0644\u0649')
   await readySummary(page)

@@ -324,6 +324,7 @@ Approved 2026-12-27; reasons are in ADR-0003. Each step ends with passing tests.
 ## Decisions
 
 - Default model: `unsloth/Qwen3.5-4B-GGUF` through the `unsloth` provider, with thinking turned off. The migration changes only an untouched default and keeps a model that an admin chose. Results are in [the spike](docs/spikes/soap-qwen35-unsloth.md).
+- Look of the app: design D, friendly blue. Colours, fonts and rules are in [the design spec](tasks/spec-design-d.md). Solid red is used only for allergies.
 - UI languages: English and Arabic (RTL), switchable per user. AI output follows the user's UI language.
 - Doctors book their own appointments in V1. There is no receptionist role.
 - The .NET side is a modular monolith, with Clean Architecture per module (ADR-0001).

@@ -13,7 +13,7 @@ web
 
 ## Product Purpose
 
-HospitalAI helps doctors with paperwork. The AI summarizes a patient's history and turns rough notes into a structured SOAP note. The doctor edits and signs it. Nothing the AI writes is saved on its own.
+HospitalAI helps doctors with paperwork. The AI summarizes a patient's history and turns rough notes into a structured SOAP note. The doctor edits and signs it. Nothing the AI writes enters the patient record on its own.
 
 ## Positioning
 
@@ -30,7 +30,7 @@ The AI model runs on the owner's own computer, so clinical text is not sent to a
 - Built: patients, visit notes with signing, AI summaries, AI drafts, AI settings.
 - Not built yet: screens for appointments and user management.
 - A signed note cannot be changed.
-- AI text is labelled as an AI draft until the doctor signs.
+- An AI-drafted note is labelled as an AI draft until the doctor signs. A summary has the heading "AI history summary".
 - The app never adds a name, MRN, phone number or date of birth to an AI request.
 - Terms: MRN, SOAP note, visit, draft, signed.
 

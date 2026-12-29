@@ -68,7 +68,7 @@ export function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center p-4 md:p-8">
       <div className="flex w-full max-w-md flex-col gap-4 md:max-w-4xl">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Brand />
           <LanguageSwitcher persist={false} className="[&>button]:bg-white" />
         </div>
