@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icons'
 import { ErrorBox, Loading } from '@/components/ui/notice'
+import { AskCard } from '@/features/copilot/AskCard'
 import { SummaryCard } from '@/features/copilot/SummaryCard'
 import { patientVisitsKey, visitsApi, type VisitListItem } from '@/features/visits/visitsApi'
 import { formatAge } from '@/lib/age'
@@ -47,6 +48,7 @@ export function PatientPage() {
         </div>
         <div className="flex min-w-0 flex-col gap-4 md:gap-5.5 lg:col-start-1 lg:row-start-1">
           <SummaryCard patientId={id} patientVersion={version} />
+          <AskCard key={id} patientId={id} />
           <Card asChild className="px-0 pb-0">
             <section>
               <h2 className="px-4.5 pb-2.5 text-lg font-bold md:px-6">{t('visits.history')}</h2>

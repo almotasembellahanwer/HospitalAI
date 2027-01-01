@@ -1,6 +1,6 @@
 # Spec: Ask about past visits
 
-Status: approved 2027-01-01, including the "Ask first" changes to the database, package and contracts, the extra Clinical contract list for the background worker, and no audit row for background indexing.
+Status: approved 2027-01-02, including the "Ask first" changes to the database, package and contracts, the extra Clinical contract list for the background worker, no audit row for background indexing, the edge cases, and three decisions: AI requests may wait behind a question that first indexes visits, the embedding model name is set in the API and sent with each request, and the waits after a failed visit are kept in memory.
 
 ## Problem Statement
 
@@ -50,7 +50,7 @@ The patient page gets an "Ask about past visits" card. The doctor types a questi
 
 ## Paths and edge cases
 
-Every row describes what a caller, a doctor or an operator can observe. `D-n` and `Q-n` are open points kept in the task notes.
+Every row describes what a caller, a doctor or an operator can observe.
 
 ### P1: `POST /api/patients/{id}/ai/questions`
 
@@ -86,13 +86,13 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 | P2.6 | The answer is in a visit older than the latest 20 | It is found |
 | P2.7 | The newest signed visit's first assessment or first plan passage isn't among the 8 closest | The missing ones are sent too. "Newest" means created last, as elsewhere in the app |
 | P2.8 | Limit: fewer than 8 passages; newest visit already among the closest | All are sent, without duplicates. Never more than 10 passages |
-| P2.9 | Some visits aren't indexed yet | They are indexed first, each saved on its own, then the question is answered from all of them `[open: design D-1]` |
+| P2.9 | Some visits aren't indexed yet | They are indexed first, each saved on its own, then the question is answered from all of them. "Indexed" means indexed with the embedding model set in the API |
 | P2.10 | All visits are indexed | Only the question is embedded |
-| P2.11 | Limit: many unindexed visits with full-length sections | Texts are embedded in small batches, so no single call comes near the HTTP timeout. The job renews its lease and runs once. Other AI jobs wait behind it `[open: Q-1]` |
+| P2.11 | Limit: many unindexed visits with full-length sections | Texts are embedded in small batches, so no single call comes near the HTTP timeout. The job renews its lease and runs once. Other AI jobs wait behind it, which is accepted |
 | P2.12 | Failure: embedding fails while indexing | The job fails with `ai_unavailable` and no answer is requested. Visits already saved stay, the failing one has no rows, and there is one audit row with the specific reason |
 | P2.13 | Failure: embedding the question fails, or the answer call fails | The job fails with `ai_unavailable`; one audit row with the specific reason |
 | P2.14 | Failure: one visit can't be embedded at all | Every question about that patient fails until it can. An incomplete answer is never given |
-| P2.15 | Failure: a wrong number of vectors, a vector that isn't 1,024 numbers, or a missing field | Audited as `invalid_response`. Nothing from that response is saved |
+| P2.15 | Failure: a wrong number of vectors, a vector that isn't 1,024 numbers, a missing field, or another model name than the one sent | Audited as `invalid_response`. Nothing from that response is saved |
 | P2.16 | The embedding server is down | Summaries and SOAP drafts keep working, also after the embedding circuit has opened |
 | P2.17 | Concurrent: two questions, or a question and the worker, index the same visit | One set of passages is kept, no job fails, and each question writes its audit row |
 | P2.18 | Retry after a failure | A new job that embeds only what is still missing |
@@ -100,7 +100,7 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 | P2.20 | The API copy dies; it dies twice on one job | The job runs again after the lease ends; then it fails with `ai_unavailable` |
 | P2.21 | The admin switches the model while the job waits | The model active when the job runs is used, audited and shown |
 | P2.22 | The doctor switches the language while the job waits | The answer uses the language saved when the job runs |
-| P2.23 | The embedding model was changed | Rows of the old model are ignored and the patient's visits are indexed again `[open: design D-1]` |
+| P2.23 | The embedding model was changed | Rows of the old model are ignored and the patient's visits are indexed again with the model now set in the API |
 | P2.24 | Privacy | The API adds no name, MRN, phone, date of birth, patient id or visit id to any request. The question isn't in the audit row, logs or traces |
 | P2.25 | Empty | n/a: a patient without signed visits never gets this far (P1.2), and a signed visit can't be unsigned or deleted |
 | P2.26 | Abandoned | As P1.16 |
@@ -119,11 +119,11 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 | P3.8 | Concurrent: several API copies | One copy indexes at a time and each visit is embedded once |
 | P3.9 | The indexing copy stops or dies | Nothing of the current visit is saved. Another copy continues after the lock is released or expires |
 | P3.10 | Limit: indexing takes longer than the lock | The lock is renewed while the work runs. A copy that lost it stops |
-| P3.11 | Failure: one visit fails | No rows for it, other visits continue, and it is tried again after growing waits `[open: design D-2]` |
+| P3.11 | Failure: one visit fails | No rows for it, other visits continue, and it is tried again after 1 minute, then after waits that double up to 1 hour. A restart or a change of indexing copy only makes the next try come sooner |
 | P3.12 | Failure: the embedding server is down | The pass ends once the circuit is open. Visits not tried aren't counted as failed. Indexing resumes by itself when the server is back |
 | P3.13 | Redis down | The worker waits and the rest of the app works. It continues when Redis is back |
 | P3.14 | Duplicate: a question indexed the visit first | The worker's copy is dropped without an error |
-| P3.15 | The embedding model was changed | All signed visits are indexed again, newest first. Old rows are never used in a search `[open: design D-1]` |
+| P3.15 | The embedding model was changed | All signed visits are indexed again, newest first. Old rows are never used in a search. The change is noticed from the API's configuration, without an AI request |
 | P3.16 | Limit: 8,000 characters in each section | About 40 passages, sent in several batches and saved together |
 | P3.17 | Splitting | No passage is longer than 1,000 characters, no text is left out except passages that are only whitespace, which are dropped, and an emoji or other joined character is never cut in half |
 | P3.18 | Switched off by configuration | No background requests. Questions still index what they need |
@@ -137,10 +137,10 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 |---|---|---|
 | P4.1 | Success: several texts, English and Arabic | One vector for each text in the order sent, and the model name |
 | P4.2 | The model server returns the vectors out of order | Each is matched to its text by its index |
-| P4.3 | Empty: no texts, or a blank text | 422, the model server isn't called |
+| P4.3 | Empty: no texts, a blank text, or a missing or blank model name | 422, the model server isn't called |
 | P4.4 | Limit: 16 texts of 1,000 characters; 17 texts; 1,001 characters | 200; 422; 422. At the slowest measured speed 16 texts take about 64 seconds, well below the 600-second provider timeout |
 | P4.5 | Limit: a 1,000-character text with many tokens | Accepted. The documented run command gives the server a batch large enough for the longest passage |
-| P4.6 | Failure: server down, server error or timeout | 503 `provider_unavailable` |
+| P4.6 | Failure: server down, server error, timeout, or a setup fault such as a wrong address or key | 503 `provider_unavailable` |
 | P4.7 | Failure: wrong number of vectors, or values that aren't finite numbers | 503 `provider_unavailable`, as for other unexpected provider answers |
 | P4.8 | API key for the model server set; not set | Sent as a bearer token; no header |
 | P4.9 | Switched option: Ollama's address and model name | Works without a code change |
@@ -148,7 +148,7 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 | P4.11 | Unknown fields, such as a patient name | 422 |
 | P4.12 | Duplicate, retry, concurrent | Each call is independent, because the service keeps no state |
 | P4.13 | State conflict, abandoned, reopen to edit | n/a: no state |
-| P4.14 | Failure: the model server rejects the texts themselves (a 4xx answer) | 502 `embedding_rejected`. The API neither retries it nor counts it towards the circuit, so one bad visit can't block other patients' questions |
+| P4.14 | Failure: the model server rejects the texts themselves (400, 413 or 422) | 502 `embedding_rejected`. The API neither retries it nor counts it towards the circuit, so one bad visit can't block other patients' questions |
 
 ### P5: AI service answer endpoint
 
@@ -246,11 +246,11 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 
 **Indexing**
 - A background worker in the Copilot module looks for signed visits that aren't indexed yet and indexes them, newest first. It checks every 30 seconds by default. It can be turned off and its interval changed by configuration.
-- The worker asks Clinical for signed visits through the contract and compares them with its own index `[open: design D-1]`. Clinical therefore never needs to know about Copilot, no event system is needed, and older visits are picked up automatically after an upgrade.
-- A question still indexes any of that patient's visits the worker hasn't reached. Answers are therefore complete even when the worker is behind or turned off; only that question is slower `[open: Q-1]`.
+- The worker asks Clinical for signed visits through the contract and compares them with its own index for the embedding model set in the API ([ADR-0004](../docs/adr/0004-passage-index-in-postgres.md)). Clinical therefore never needs to know about Copilot, no event system is needed, and older visits are picked up automatically after an upgrade.
+- A question still indexes any of that patient's visits the worker hasn't reached. Answers are therefore complete even when the worker is behind or turned off; that question is slower, and so are AI requests queued behind it. This is accepted, because a limit would give incomplete answers. It happens mainly just after an upgrade or a model change, or with the worker off.
 - Only one API copy indexes at a time, through an expiring lock in Redis. With Redis down, the worker waits.
 - The worker handles one visit at a time and starts a new one only when no AI job is queued or running. A visit already started is finished first.
-- A visit that fails is tried again later, with growing waits `[open: design D-2]`, and doesn't hold up the others.
+- A visit that fails is tried again later, and doesn't hold up the others. The first wait is 1 minute and it doubles up to 1 hour. The waits are kept in the memory of the indexing copy, so a restart or a change of copy only makes the next try come sooner ([ADR-0004](../docs/adr/0004-passage-index-in-postgres.md)).
 - Only signed visits are indexed. They can't be edited, so an indexed visit never goes out of date.
 - Each SOAP section is split separately into passages of at most 1,000 characters, with 150 characters of overlap. Splits prefer a paragraph or sentence end. Raw notes are not indexed.
 - All passages of a visit are saved together, so a visit is either fully indexed or not at all. If the worker and a question index the same visit, a unique rule keeps one copy and neither job fails.
@@ -263,11 +263,11 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 - The current image is Alpine-based. If the new one isn't, text sorting rules can differ, so existing databases need a reindex or a dump and restore. The README must explain this.
 
 **Embedding model**
-- The default is `bge-m3`, with 1,024 dimensions, because it handles Arabic and English. It is set by configuration, not on the admin page, because changing it means rebuilding the search data.
+- The default is `bge-m3`, with 1,024 dimensions, because it handles Arabic and English. Its name is set in the API's configuration and sent with each request, not chosen on the admin page, because changing it means rebuilding the search data.
 - It runs in a second `llama-server` in embedding mode, on its own port, next to the one that writes text. The default setup therefore doesn't need Ollama.
-- The AI service calls the OpenAI-style embeddings endpoint at a configurable address, with an optional API key. Ollama offers the same endpoint, so it can be used instead by changing the address and model name, with no code change.
+- The AI service calls the OpenAI-style embeddings endpoint at a configurable address, with an optional API key. Ollama offers the same endpoint, so it can be used instead by changing the address in the AI service and the model name in the API, with no code change.
 - The README and the run commands add this second server. If it isn't running, only this feature is unavailable.
-- Each row records its embedding model. After a change to another 1,024-dimension model, visits are indexed again on the next question. A different dimension needs a migration.
+- Each row records its embedding model. After a change to another 1,024-dimension model, visits are indexed again by the worker, or by the next question if that comes first. A different dimension needs a migration.
 
 **Finding passages**
 - The 8 closest passages are used, plus the first assessment and first plan passage of the newest signed visit, without duplicates. That is at most 10 passages and about 10,000 characters, the same budget as the summary.
@@ -277,7 +277,7 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 - *Clinical contract:* one addition that lists the ids of a patient's signed visits, one that lists the visit and patient ids of all signed visits in pages, newest first, for the background worker, and one that returns the date and four SOAP sections for given visit ids of that patient.
 - *Public API:* `POST /api/patients/{id}/ai/questions` takes `{ question }` and returns `202 { jobId }`. It accepts `Idempotency-Key` and uses the existing AI rate limit. A question is 1 to 500 characters after trimming; otherwise 400. An unknown patient returns 404.
 - *Job result:* `{ answer, visitsSearched, model, sources: [{ number, visitId, date, section, text }] }`. `answer` is null when the visits don't hold the answer. With no signed visits, `visitsSearched` is 0, no AI call is made and the job is already complete.
-- *AI service, embeddings:* takes a list of texts and returns one vector for each, plus the model name `[open: design D-1]`.
+- *AI service, embeddings:* takes the model name and a list of texts, and returns one vector for each, plus the model name. The API sends the name from its own configuration; the AI service keeps only the address and key of the embedding server. A response that names another model is treated as `invalid_response` and never saved ([ADR-0004](../docs/adr/0004-passage-index-in-postgres.md)).
 - *AI service, answer:* takes provider, model, language, the patient context, the question, and passages with number, date, section and text. It returns whether the question was answered, the answer, provider, model and latency.
 - The AI service stays stateless. Embedding is a separate interface from the one that writes text, because the two use different servers.
 
@@ -303,7 +303,7 @@ Every row describes what a caller, a doctor or an operator can observe. `D-n` an
 - All text exists in English and Arabic. The arriving answer is announced to screen readers.
 
 **Documents**
-- An ADR records the choice of pgvector, indexing in the background with a fallback when a question is asked, and not copying clinical text. It also names the passage index as a second write that a Copilot query handler may make, next to the audit row (an addition to ADR-0002). The main spec and README are updated in the same change.
+- [ADR-0004](../docs/adr/0004-passage-index-in-postgres.md) records the choice of pgvector, indexing in the background with a fallback when a question is asked, not copying clinical text, the embedding model name in the API's configuration, and keeping the waits after a failed visit in memory. It also names the passage index as a second write that a Copilot query handler may make, next to the audit row (an addition to ADR-0002). The main spec and README are updated in the same change.
 
 ## Testing Decisions
 
@@ -369,5 +369,5 @@ The worker is turned off in the shared test host, so that its requests don't dis
 
 - The main risk is a small local model citing a real but wrong passage. Showing the source text reduces the harm but doesn't remove it.
 - The choices of 1,000 characters, 150 overlap and 8 passages are starting values. The measurement should confirm or change them.
-- A trial on the development computer on 2027-01-01 ran both models at once in about 5 GB of memory. `bge-m3` (Q8_0 GGUF, CLS pooling) returned 1,024 numbers. Embedding took about 2 seconds for each 1,000-character passage, or 4 while the chat model was busy. At that speed, 20 visits with full-length sections need up to about 3 minutes, which is why visits are indexed in the background. The trial used six made-up passages, so it says nothing reliable about search quality.
+- A trial on the development computer on 2027-01-01 ran both models at once in about 5 GB of memory. `bge-m3` (Q8_0 GGUF, CLS pooling) returned 1,024 numbers. Embedding took about 2 seconds for each 1,000-character passage, or 4 while the chat model was busy. At that speed, 20 visits with one full passage in each section need about 3 minutes, and 20 visits with all sections at their 8,000-character limit would need about 27 by calculation. This is why visits are indexed in the background. The trial used six made-up passages, so it says nothing reliable about search quality.
 - Suggested order: storage and indexing, then the background worker, then search and answer in the API, then the screen, then the measurement and documents.
