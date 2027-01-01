@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     unsloth_url: str = "http://127.0.0.1:8081"
     unsloth_api_key: str = ""
     unsloth_timeout_seconds: float = Field(default=600, gt=0)
+    embedding_url: str = "http://127.0.0.1:8082"
+    embedding_api_key: str = ""
+    embedding_timeout_seconds: float = Field(default=600, gt=0)
     request_timeout_seconds: float = Field(default=620, gt=0)
 
     @field_validator("api_key")
