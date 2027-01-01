@@ -140,7 +140,7 @@ Every row describes what a caller, a doctor or an operator can observe.
 | P4.3 | Empty: no texts, a blank text, or a missing or blank model name | 422, the model server isn't called |
 | P4.4 | Limit: 16 texts of 1,000 characters; 17 texts; 1,001 characters | 200; 422; 422. At the slowest measured speed 16 texts take about 64 seconds, well below the 600-second provider timeout |
 | P4.5 | Limit: a 1,000-character text with many tokens | Accepted. The documented run command gives the server a batch large enough for the longest passage |
-| P4.6 | Failure: server down, server error or timeout | 503 `provider_unavailable` |
+| P4.6 | Failure: server down, server error, timeout, or a setup fault such as a wrong address or key | 503 `provider_unavailable` |
 | P4.7 | Failure: wrong number of vectors, or values that aren't finite numbers | 503 `provider_unavailable`, as for other unexpected provider answers |
 | P4.8 | API key for the model server set; not set | Sent as a bearer token; no header |
 | P4.9 | Switched option: Ollama's address and model name | Works without a code change |
@@ -148,7 +148,7 @@ Every row describes what a caller, a doctor or an operator can observe.
 | P4.11 | Unknown fields, such as a patient name | 422 |
 | P4.12 | Duplicate, retry, concurrent | Each call is independent, because the service keeps no state |
 | P4.13 | State conflict, abandoned, reopen to edit | n/a: no state |
-| P4.14 | Failure: the model server rejects the texts themselves (a 4xx answer) | 502 `embedding_rejected`. The API neither retries it nor counts it towards the circuit, so one bad visit can't block other patients' questions |
+| P4.14 | Failure: the model server rejects the texts themselves (400, 413 or 422) | 502 `embedding_rejected`. The API neither retries it nor counts it towards the circuit, so one bad visit can't block other patients' questions |
 
 ### P5: AI service answer endpoint
 
