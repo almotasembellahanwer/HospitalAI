@@ -136,6 +136,48 @@ public sealed class RedisAiJobStoreTests(RedisFixture redis) : IClassFixture<Red
     }
 
     [Fact]
+    public async Task A_question_travels_with_its_job_and_counts_in_the_key_comparison()
+    {
+        var store = Store(RedisFixture.NewOptions());
+        var request = NewRequest() with { Operation = AiOperation.Question, Question = "Since when?" };
+
+        var id = (await store.EnqueueAsync(request, "key")).Value;
+
+        Assert.Equal(request, (await store.GetAsync(id)).Value.Request);
+        Assert.Equal(id, (await store.EnqueueAsync(request, "key")).Value);
+        Assert.Equal("ai_jobs.key_reused", (await store.EnqueueAsync(request with { Question = "Why?" }, "key")).Error!.Code);
+        Assert.Equal(request, (await store.ClaimAsync())!.Request);
+    }
+
+    [Fact]
+    public async Task A_job_queued_before_the_upgrade_is_read_and_run()
+    {
+        var options = RedisFixture.NewOptions();
+        var store = Store(options);
+        var request = NewRequest();
+        var id = Guid.NewGuid();
+        var root = $"{{{options.KeyPrefix}}}:";
+        var db = redis.Connection.GetDatabase();
+        await db.HashSetAsync($"{root}job:{id}",
+        [
+            new("user", request.UserId.ToString()),
+            new("operation", "Summary"),
+            new("target", request.TargetId.ToString()),
+            new("refresh", "0"),
+            new("status", "Queued"),
+            new("attempts", 0),
+            new("seq", 1),
+            new("trace", string.Empty),
+        ]);
+        await db.SortedSetAddAsync($"{root}queued", id.ToString(), 1);
+
+        Assert.Equal(request, (await store.GetAsync(id)).Value.Request);
+        var lease = await store.ClaimAsync();
+        Assert.Equal((id, request), (lease!.JobId, lease.Request));
+        Assert.True(await store.CompleteAsync(lease, "{}"));
+    }
+
+    [Fact]
     public async Task One_doctor_cannot_fill_the_queue()
     {
         var store = Store(RedisFixture.NewOptions() with { MaxUnfinishedPerUser = 3 });

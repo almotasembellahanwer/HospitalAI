@@ -14,6 +14,11 @@ namespace HospitalAI.Modules.Copilot.Presentation;
 
 public sealed record AiJobAccepted(Guid JobId);
 
+public sealed class AskPatientQuestionRequest
+{
+    public string? Question { get; init; }
+}
+
 [ApiController]
 [Route("api")]
 [Authorize(Policy = IdentityPolicies.Doctor)]
@@ -41,6 +46,18 @@ public sealed class CopilotController : ControllerBase
         [FromServices] ICommandHandler<EnqueuePatientSummaryCommand, Guid> enqueue,
         CancellationToken cancellationToken) =>
         Accepted(await enqueue.Handle(new EnqueuePatientSummaryCommand(id, User.UserId(), refresh, idempotencyKey), cancellationToken));
+
+    [HttpPost("patients/{id:guid}/ai/questions")]
+    [EnableRateLimiting(RateLimitPolicies.Ai)]
+    public async Task<IResult> Ask(
+        Guid id,
+        AskPatientQuestionRequest request,
+        [FromHeader(Name = IdempotencyHeader)] string? idempotencyKey,
+        [FromServices] ICommandHandler<EnqueuePatientQuestionCommand, Guid> enqueue,
+        CancellationToken cancellationToken) =>
+        Accepted(await enqueue.Handle(
+            new EnqueuePatientQuestionCommand(id, User.UserId(), request.Question?.Trim() ?? string.Empty, idempotencyKey),
+            cancellationToken));
 
     [HttpGet("ai/jobs/{id:guid}")]
     public async Task<IResult> Job(

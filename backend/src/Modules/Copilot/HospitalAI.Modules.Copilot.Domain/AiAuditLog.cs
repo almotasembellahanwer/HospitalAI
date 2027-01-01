@@ -6,6 +6,7 @@ public enum AiOperation
 {
     Summary,
     SoapDraft,
+    Question,
 }
 
 /// <summary>One AI call. Never holds prompt or response content.</summary>

@@ -53,6 +53,45 @@ public sealed class VisitIndexWorkerTests(VisitIndexFixture fixture) : IClassFix
     }
 
     [Fact]
+    public async Task After_the_worker_indexed_a_visit_a_question_embeds_only_itself()
+    {
+        using var ai = new StubAiService();
+        var system = await NewSystemAsync();
+        await using var host = system.Host(ai);
+        using var doctor = await LoginAsync(host);
+        var patient = await CreatePatientAsync(doctor);
+        await UntilIndexedAsync(host, await SignedVisitAsync(doctor, patient, "cough"));
+        ai.Sent.Clear();
+
+        var job = await AskAsync(doctor, patient);
+
+        Assert.Equal("Completed", job.Status);
+        Assert.Equal(["/v1/embeddings", "/v1/answers/patient-question"], ai.Sent.Select(r => r.Path));
+        Assert.Equal(["Since when?"], Texts(ai.Sent[0]));
+    }
+
+    [Fact]
+    public async Task With_the_worker_off_a_question_still_indexes_what_it_needs()
+    {
+        using var ai = new StubAiService();
+        var system = await NewSystemAsync();
+        await using var host = system.Host(ai, settings: ("VisitIndexing:Enabled", "false"));
+        using var doctor = await LoginAsync(host);
+        var patient = await CreatePatientAsync(doctor);
+        var visit = await SignedVisitAsync(doctor, patient, "cough");
+        await SeveralPassesAsync();
+        Assert.Empty(ai.Sent);
+
+        var job = await AskAsync(doctor, patient);
+
+        Assert.Equal("Completed", job.Status);
+        Assert.Equal(
+            ["/v1/embeddings", "/v1/embeddings", "/v1/answers/patient-question"], ai.Sent.Select(r => r.Path));
+        Assert.Equal(["cough", "cough", "cough", "cough"], Texts(ai.Sent[0]));
+        Assert.True(await IsIndexedAsync(host, visit));
+    }
+
+    [Fact]
     public async Task Older_visits_are_all_indexed_newest_first_and_then_nothing_more_is_sent()
     {
         using var ai = new StubAiService();
@@ -379,6 +418,16 @@ public sealed class VisitIndexWorkerTests(VisitIndexFixture fixture) : IClassFix
         var failure = Assert.ThrowsAny<Exception>(() => host.CreateClient());
 
         Assert.Contains(setting, failure.ToString(), StringComparison.Ordinal);
+    }
+
+    private static Task<JobView> AskAsync(HttpClient doctor, Guid patient) =>
+        JobClient.FinishedAsync(
+            doctor, doctor.PostAsJsonAsync(Url($"/api/patients/{patient}/ai/questions"), new { question = "Since when?" }, Ct), Ct);
+
+    private static string[] Texts(SentRequest request)
+    {
+        using var body = JsonDocument.Parse(request.Body);
+        return [.. body.RootElement.GetProperty("texts").EnumerateArray().Select(t => t.GetString()!)];
     }
 
     private static async Task<Guid[]> SeedAsync(IndexedSystem system, StubAiService ai, params string[] sections)

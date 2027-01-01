@@ -12,7 +12,7 @@ public enum AiJobStatus
     Failed,
 }
 
-public sealed record AiJobRequest(Guid UserId, AiOperation Operation, Guid TargetId, bool Refresh = false);
+public sealed record AiJobRequest(Guid UserId, AiOperation Operation, Guid TargetId, bool Refresh = false, string? Question = null);
 
 public sealed record AiJobLease(Guid JobId, AiJobRequest Request, int Attempt, string? TraceParent = null);
 
@@ -42,7 +42,8 @@ public interface IAiJobStore
 
 public sealed class AiJobProcessor(
     IQueryHandler<GenerateSoapDraftQuery, SoapDraftDto> draftSoap,
-    IQueryHandler<GeneratePatientSummaryQuery, PatientSummaryDto> summarize)
+    IQueryHandler<GeneratePatientSummaryQuery, PatientSummaryDto> summarize,
+    IQueryHandler<AnswerPatientQuestionQuery, PatientAnswerDto> answer)
 {
     public async Task<Result<string>> RunAsync(AiJobRequest request, CancellationToken cancellationToken) =>
         request.Operation switch
@@ -51,6 +52,8 @@ public sealed class AiJobProcessor(
                 new GenerateSoapDraftQuery(request.TargetId, request.UserId), cancellationToken)),
             AiOperation.Summary => ToJson(await summarize.Handle(
                 new GeneratePatientSummaryQuery(request.TargetId, request.UserId, request.Refresh), cancellationToken)),
+            AiOperation.Question => ToJson(await answer.Handle(
+                new AnswerPatientQuestionQuery(request.TargetId, request.UserId, request.Question!), cancellationToken)),
             _ => throw new InvalidOperationException($"Unknown AI operation {request.Operation}."),
         };
 
