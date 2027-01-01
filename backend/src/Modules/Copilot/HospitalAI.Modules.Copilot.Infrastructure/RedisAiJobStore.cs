@@ -17,7 +17,7 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
           local existing = redis.call('GET', KEYS[4])
           if existing and redis.call('EXISTS', ARGV[1] .. existing) == 1 then return existing end
         end
-        if not ARGV[10] then
+        if not ARGV[11] then
           local unfinished = 0
           for _, key in ipairs({ KEYS[2], KEYS[3] }) do
             for _, id in ipairs(redis.call('ZRANGE', key, 0, -1)) do
@@ -31,8 +31,9 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         redis.call('HSET', job, 'user', ARGV[3], 'operation', ARGV[4], 'target', ARGV[5],
           'refresh', ARGV[7], 'status', 'Queued', 'attempts', 0, 'seq', seq, 'trace', ARGV[9])
         redis.call('EXPIRE', job, ARGV[6])
-        if ARGV[10] then
-          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[10])
+        if ARGV[10] ~= '' then redis.call('HSET', job, 'question', ARGV[10]) end
+        if ARGV[11] then
+          redis.call('HSET', job, 'status', 'Completed', 'result', ARGV[11])
         else
           redis.call('ZADD', KEYS[2], seq, ARGV[2])
         end
@@ -68,8 +69,8 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             redis.call('HSET', job, 'status', 'Running')
             redis.call('EXPIRE', job, ARGV[6])
             redis.call('ZADD', KEYS[2], now + ARGV[2], id)
-            local data = redis.call('HMGET', job, 'user', 'operation', 'target', 'refresh', 'trace')
-            return { id, data[1], data[2], data[3], data[4], tostring(attempt), data[5] or '' }
+            local data = redis.call('HMGET', job, 'user', 'operation', 'target', 'refresh', 'trace', 'question')
+            return { id, data[1], data[2], data[3], data[4], tostring(attempt), data[5] or '', data[6] or '' }
           end
         end
         """;
@@ -144,6 +145,7 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
                     request.Refresh,
                     options.MaxUnfinishedPerUser,
                     Activity.Current?.Id ?? string.Empty,
+                    request.Question ?? string.Empty,
                     .. result,
                 ]))!;
             if (added.Length == 0)
@@ -180,7 +182,12 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             var rank = status == AiJobStatus.Queued ? await Db.SortedSetRankAsync(Queued, jobId.ToString()) : null;
             return new AiJobState(
                 jobId,
-                ReadRequest(fields["user"], fields["operation"], fields["target"], fields["refresh"]),
+                ReadRequest(
+                    fields["user"],
+                    fields["operation"],
+                    fields["target"],
+                    fields["refresh"],
+                    fields.GetValueOrDefault("question")),
                 status,
                 rank is null ? null : (int)rank.Value + 1,
                 fields.GetValueOrDefault("result"),
@@ -214,7 +221,7 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         var values = (string[])claimed!;
         return new AiJobLease(
             Guid.Parse(values[0]),
-            ReadRequest(values[1], values[2], values[3], values[4]),
+            ReadRequest(values[1], values[2], values[3], values[4], values[7]),
             int.Parse(values[5], CultureInfo.InvariantCulture),
             values[6]);
     }
@@ -236,8 +243,14 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
             [JobKey(lease.JobId), Running, Queued],
             [lease.JobId.ToString(), lease.Attempt, .. arguments]) == 1;
 
-    private static AiJobRequest ReadRequest(string user, string operation, string target, string refresh) =>
-        new(Guid.Parse(user), Enum.Parse<AiOperation>(operation), Guid.Parse(target), refresh == "1");
+    private static AiJobRequest ReadRequest(
+        string user, string operation, string target, string refresh, string? question) =>
+        new(
+            Guid.Parse(user),
+            Enum.Parse<AiOperation>(operation),
+            Guid.Parse(target),
+            refresh == "1",
+            string.IsNullOrEmpty(question) ? null : question);
 
     private static long Seconds(TimeSpan duration) => (long)duration.TotalSeconds;
 

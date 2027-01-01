@@ -28,6 +28,9 @@ internal sealed partial class AiServiceClient(HttpClient http, EmbeddingSettings
     public Task<Result<AiSummary>> SummarizeAsync(AiSummaryRequest request, CancellationToken cancellationToken) =>
         SendAsync<AiSummary>(HttpMethod.Post, "v1/summaries/patient-history", JsonContent.Create(request, options: Json), cancellationToken);
 
+    public Task<Result<AiAnswer>> AnswerAsync(AiQuestionRequest request, CancellationToken cancellationToken) =>
+        SendAsync<AiAnswer>(HttpMethod.Post, "v1/answers/patient-question", JsonContent.Create(request, options: Json), cancellationToken);
+
     public async Task<Result<IReadOnlyList<float[]>>> EmbedAsync(
         IReadOnlyList<string> texts, CancellationToken cancellationToken)
     {

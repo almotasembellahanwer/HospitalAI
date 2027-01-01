@@ -17,7 +17,13 @@ public sealed class StubAiService : HttpMessageHandler
     public const string DraftJson = """{"subjective":"S","objective":"O","assessment":"A","plan":"P","provider":"unsloth","model":"m","latencyMs":5}""";
     public const string SummaryJson = """{"summary":"Known asthma.","visitsUsed":1,"provider":"unsloth","model":"m","latencyMs":5}""";
 
+    public const string AnswerJson = """{"answered":true,"answer":"Yes [1].","provider":"unsloth","model":"m","latencyMs":5}""";
+
     public List<SentRequest> Sent { get; } = [];
+
+    public Func<string, float[]>? VectorFor { get; set; }
+
+    public Func<SentRequest, HttpResponseMessage?>? Respond { get; set; }
 
     /// <summary>Replaces the normal answer when set.</summary>
     public Func<CancellationToken, Task<HttpResponseMessage>>? Override { get; set; }
@@ -26,20 +32,28 @@ public sealed class StubAiService : HttpMessageHandler
     {
         Sent.Clear();
         Override = null;
+        VectorFor = null;
+        Respond = null;
     }
 
     public static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
 
-    public static HttpResponseMessage Embeddings(string requestBody)
+    public static float[] Vector(float first, float second = 0)
+    {
+        var vector = new float[1024];
+        vector[0] = first;
+        vector[1] = second;
+        return vector;
+    }
+
+    public static HttpResponseMessage Embeddings(string requestBody, Func<string, float[]>? vectorFor = null)
     {
         using var request = JsonDocument.Parse(requestBody);
-        var vector = new float[1024];
-        vector[0] = 1;
         return Json(JsonSerializer.Serialize(new
         {
             model = request.RootElement.GetProperty("model").GetString(),
-            vectors = request.RootElement.GetProperty("texts").EnumerateArray().Select(_ => vector),
+            vectors = request.RootElement.GetProperty("texts").EnumerateArray().Select(text => vectorFor?.Invoke(text.GetString()!) ?? Vector(1)),
         }));
     }
 
@@ -47,9 +61,10 @@ public sealed class StubAiService : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath;
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        var sent = new SentRequest(path, request.Headers.GetValues("X-Api-Key").Single(), body);
         lock (Sent)
         {
-            Sent.Add(new SentRequest(path, request.Headers.GetValues("X-Api-Key").Single(), body));
+            Sent.Add(sent);
         }
 
         if (Override is not null)
@@ -57,15 +72,21 @@ public sealed class StubAiService : HttpMessageHandler
             return await Override(cancellationToken);
         }
 
+        if (Respond?.Invoke(sent) is { } response)
+        {
+            return response;
+        }
+
         if (path == "/v1/embeddings")
         {
-            return Embeddings(body);
+            return Embeddings(body, VectorFor);
         }
 
         return Json(path switch
         {
             "/v1/providers" => ProvidersJson,
             "/v1/notes/soap-draft" => DraftJson,
+            "/v1/answers/patient-question" => AnswerJson,
             _ => SummaryJson,
         });
     }
