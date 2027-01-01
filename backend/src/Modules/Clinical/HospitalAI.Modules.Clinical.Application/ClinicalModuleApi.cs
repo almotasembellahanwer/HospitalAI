@@ -26,4 +26,14 @@ public sealed class ClinicalModuleApi(IVisitReadModel visits) : IClinicalModule
 
     public Task<IReadOnlyList<SignedVisitDto>> GetRecentSignedVisitsAsync(Guid patientId, int count, CancellationToken cancellationToken) =>
         visits.ListRecentSignedAsync(patientId, count, cancellationToken);
+
+    public Task<IReadOnlyList<Guid>> GetSignedVisitIdsAsync(Guid patientId, CancellationToken cancellationToken) =>
+        visits.ListSignedIdsAsync(patientId, cancellationToken);
+
+    public Task<IReadOnlyList<SignedVisitRefDto>> ListSignedVisitsAsync(int skip, int take, CancellationToken cancellationToken) =>
+        visits.ListSignedAsync(skip, take, cancellationToken);
+
+    public Task<IReadOnlyList<SignedVisitTextDto>> GetSignedVisitsAsync(
+        Guid patientId, IReadOnlyCollection<Guid> visitIds, CancellationToken cancellationToken) =>
+        visits.ListSignedTextAsync(patientId, visitIds, cancellationToken);
 }

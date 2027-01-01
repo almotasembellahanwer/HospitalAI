@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -30,6 +31,18 @@ public sealed class StubAiService : HttpMessageHandler
     public static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
 
+    public static HttpResponseMessage Embeddings(string requestBody)
+    {
+        using var request = JsonDocument.Parse(requestBody);
+        var vector = new float[1024];
+        vector[0] = 1;
+        return Json(JsonSerializer.Serialize(new
+        {
+            model = request.RootElement.GetProperty("model").GetString(),
+            vectors = request.RootElement.GetProperty("texts").EnumerateArray().Select(_ => vector),
+        }));
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
@@ -42,6 +55,11 @@ public sealed class StubAiService : HttpMessageHandler
         if (Override is not null)
         {
             return await Override(cancellationToken);
+        }
+
+        if (path == "/v1/embeddings")
+        {
+            return Embeddings(body);
         }
 
         return Json(path switch

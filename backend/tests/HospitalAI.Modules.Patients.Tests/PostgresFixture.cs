@@ -9,7 +9,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     private static readonly string? ExternalServer = Environment.GetEnvironmentVariable("HOSPITALAI_TEST_POSTGRES");
 
     private readonly PostgreSqlContainer? _container =
-        string.IsNullOrEmpty(ExternalServer) ? new PostgreSqlBuilder("postgres:17-alpine").Build() : null;
+        string.IsNullOrEmpty(ExternalServer) ? new PostgreSqlBuilder("pgvector/pgvector:pg17").Build() : null;
 
     private string ServerConnectionString => _container?.GetConnectionString() ?? ExternalServer!;
 

@@ -37,3 +37,16 @@ internal sealed class AiAuditLogConfiguration : IEntityTypeConfiguration<AiAudit
         builder.HasIndex(a => a.CreatedAt);
     }
 }
+
+internal sealed class VisitPassageConfiguration : IEntityTypeConfiguration<VisitPassage>
+{
+    public void Configure(EntityTypeBuilder<VisitPassage> builder)
+    {
+        builder.ToTable("VisitPassages");
+        builder.HasKey(p => new { p.VisitId, p.EmbeddingModel, p.Section, p.Start });
+        builder.Property(p => p.Section).HasConversion<string>().HasMaxLength(VisitPassage.SectionMaxLength);
+        builder.Property(p => p.EmbeddingModel).HasMaxLength(VisitPassage.ModelMaxLength);
+        builder.Property(p => p.Embedding).HasColumnType($"vector({VisitPassage.Dimensions})").IsRequired();
+        builder.HasIndex(p => new { p.PatientId, p.EmbeddingModel });
+    }
+}
