@@ -38,6 +38,7 @@ public sealed class RateLimitFixture : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:Default", _database);
             builder.UseSetting("ConnectionStrings:Redis", redis);
             builder.UseSetting("AiJobs:RunWorker", "false");
+            builder.UseSetting("VisitIndexing:Enabled", "false");
             builder.UseSetting("Seed:AdminPassword", RateLimitingTests.Password);
             builder.UseSetting("Seed:DoctorPassword", RateLimitingTests.Password);
             foreach (var (name, value) in limits)

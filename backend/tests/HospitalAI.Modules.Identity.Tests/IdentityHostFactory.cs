@@ -16,6 +16,7 @@ public sealed class IdentityHostFactory(
         builder.UseEnvironment(environment);
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("AiJobs:RunWorker", "false");
+        builder.UseSetting("VisitIndexing:Enabled", "false");
         builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,connectTimeout=100");
         if (adminPassword is not null)
         {

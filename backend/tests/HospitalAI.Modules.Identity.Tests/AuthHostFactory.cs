@@ -15,6 +15,7 @@ public sealed class AuthHostFactory(
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("AiJobs:RunWorker", "false");
+        builder.UseSetting("VisitIndexing:Enabled", "false");
         builder.UseSetting("ConnectionStrings:Redis", redis);
         builder.UseSetting("Seed:AdminPassword", AuthTests.AdminPassword);
         builder.UseSetting("Seed:DoctorPassword", AuthTests.DoctorPassword);

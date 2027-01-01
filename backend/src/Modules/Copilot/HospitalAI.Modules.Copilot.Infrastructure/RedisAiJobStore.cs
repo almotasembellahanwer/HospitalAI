@@ -192,6 +192,9 @@ public sealed class RedisAiJobStore(IConnectionMultiplexer redis, AiJobOptions o
         }
     }
 
+    public async Task<bool> HasUnfinishedAsync() =>
+        await Db.SortedSetLengthAsync(Queued) + await Db.SortedSetLengthAsync(Running) > 0;
+
     public async Task<AiJobLease?> ClaimAsync()
     {
         var claimed = await Db.ScriptEvaluateAsync(
