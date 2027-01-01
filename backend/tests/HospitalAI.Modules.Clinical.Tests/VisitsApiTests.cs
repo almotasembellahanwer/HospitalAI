@@ -159,6 +159,58 @@ public class VisitsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task The_contract_lists_the_ids_of_one_patients_signed_visits_newest_first()
+    {
+        var patientId = await CreatePatientAsync();
+        await CreateVisitAsync(patientId, "still a draft");
+        var older = await CreateSignedVisitAsync(patientId, "older");
+        var newer = await CreateSignedVisitAsync(patientId, "newer");
+        await CreateSignedVisitAsync(await CreatePatientAsync(), "someone else");
+
+        var ids = await WithClinicalAsync(c => c.GetSignedVisitIdsAsync(patientId, Ct));
+
+        Assert.Equal([newer, older], ids);
+    }
+
+    [Fact]
+    public async Task The_contract_pages_through_all_signed_visits_newest_first()
+    {
+        var firstPatient = await CreatePatientAsync();
+        var secondPatient = await CreatePatientAsync();
+        var older = await CreateSignedVisitAsync(firstPatient, "older");
+        var newer = await CreateSignedVisitAsync(secondPatient, "newer");
+        var draft = await CreateVisitAsync(firstPatient, "still a draft");
+
+        var all = new List<SignedVisitRefDto>();
+        IReadOnlyList<SignedVisitRefDto> page;
+        do
+        {
+            page = await WithClinicalAsync(c => c.ListSignedVisitsAsync(all.Count, 2, Ct));
+            Assert.InRange(page.Count, 0, 2);
+            all.AddRange(page);
+        }
+        while (page.Count > 0);
+
+        Assert.Equal([new SignedVisitRefDto(newer, secondPatient), new SignedVisitRefDto(older, firstPatient)], all.Take(2));
+        Assert.DoesNotContain(all, v => v.VisitId == draft);
+        Assert.Equal(all.Count, all.Select(v => v.VisitId).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task The_contract_returns_the_text_of_the_asked_signed_visits_of_one_patient()
+    {
+        var patientId = await CreatePatientAsync();
+        var draft = await CreateVisitAsync(patientId, "still a draft");
+        var asked = await CreateSignedVisitAsync(patientId, "asked plan");
+        await CreateSignedVisitAsync(patientId, "not asked");
+        var other = await CreateSignedVisitAsync(await CreatePatientAsync(), "someone else");
+
+        var visits = await WithClinicalAsync(c => c.GetSignedVisitsAsync(patientId, [draft, asked, other], Ct));
+
+        Assert.Equal([new SignedVisitTextDto(asked, new DateOnly(2026, 6, 15), "S", "O", "A", "asked plan")], visits);
+    }
+
+    [Fact]
     public async Task The_schema_has_no_foreign_key_to_another_schema()
     {
         await using var connection = new NpgsqlConnection(api.ConnectionString);
@@ -169,6 +221,21 @@ public class VisitsApiTests(ApiFixture api) : IClassFixture<ApiFixture>
             connection);
 
         Assert.Equal(0L, await command.ExecuteScalarAsync(Ct));
+    }
+
+    private async Task<Guid> CreateSignedVisitAsync(Guid patientId, string plan)
+    {
+        var id = await CreateVisitAsync(patientId, "raw");
+        await ExpectAsync(HttpStatusCode.NoContent, UpdateAsync(id, (await GetVisitAsync(id)).Version, plan: plan));
+        await ExpectAsync(HttpStatusCode.NoContent, SignAsync(id, (await GetVisitAsync(id)).Version));
+        await Task.Delay(5, Ct);
+        return id;
+    }
+
+    private async Task<T> WithClinicalAsync<T>(Func<IClinicalModule, Task<T>> action)
+    {
+        await using var scope = api.Factory.Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<IClinicalModule>());
     }
 
     private async Task<Guid> CreatePatientAsync()

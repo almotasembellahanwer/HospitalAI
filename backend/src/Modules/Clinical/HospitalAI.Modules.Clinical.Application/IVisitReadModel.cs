@@ -9,6 +9,13 @@ public interface IVisitReadModel
     Task<IReadOnlyList<VisitListItemDto>> ListForPatientAsync(Guid patientId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SignedVisitDto>> ListRecentSignedAsync(Guid patientId, int count, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Guid>> ListSignedIdsAsync(Guid patientId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SignedVisitRefDto>> ListSignedAsync(int skip, int take, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SignedVisitTextDto>> ListSignedTextAsync(
+        Guid patientId, IReadOnlyCollection<Guid> visitIds, CancellationToken cancellationToken);
 }
 
 public sealed record VisitDto(

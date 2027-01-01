@@ -40,7 +40,7 @@ public sealed class DefaultModelMigrationTests(PostgresFixture postgres) : IClas
     private async Task<CopilotDbContext> CreateAtInitialVersionAsync()
     {
         var options = new DbContextOptionsBuilder<CopilotDbContext>()
-            .UseNpgsql(await postgres.CreateDatabaseAsync())
+            .UseNpgsql(await postgres.CreateDatabaseAsync(), npgsql => npgsql.UseVector())
             .Options;
         var db = new CopilotDbContext(options);
         await db.GetService<IMigrator>().MigrateAsync("InitialCopilot", Ct);

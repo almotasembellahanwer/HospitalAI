@@ -7,7 +7,8 @@ using Polly.CircuitBreaker;
 
 namespace HospitalAI.Modules.Copilot.Infrastructure;
 
-internal sealed partial class AiServiceClient(HttpClient http, ILogger<AiServiceClient> logger) : IAiClient
+internal sealed partial class AiServiceClient(HttpClient http, EmbeddingSettings embedding, ILogger<AiServiceClient> logger)
+    : IAiClient, IEmbeddingClient
 {
     public const string ApiKeyHeader = "X-Api-Key";
 
@@ -27,6 +28,26 @@ internal sealed partial class AiServiceClient(HttpClient http, ILogger<AiService
     public Task<Result<AiSummary>> SummarizeAsync(AiSummaryRequest request, CancellationToken cancellationToken) =>
         SendAsync<AiSummary>(HttpMethod.Post, "v1/summaries/patient-history", JsonContent.Create(request, options: Json), cancellationToken);
 
+    public async Task<Result<IReadOnlyList<float[]>>> EmbedAsync(
+        IReadOnlyList<string> texts, CancellationToken cancellationToken)
+    {
+        const string path = "v1/embeddings";
+        var content = JsonContent.Create(new EmbeddingRequest(embedding.Model, texts), options: Json);
+        var result = await SendAsync<EmbeddingResponse>(HttpMethod.Post, path, content, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return result.Error!;
+        }
+
+        var (model, vectors) = result.Value;
+        return model == embedding.Model && vectors.Length == texts.Count && vectors.All(IsUsable)
+            ? Result<IReadOnlyList<float[]>>.Success(vectors)
+            : Fail<IReadOnlyList<float[]>>(path, "invalid_response");
+    }
+
+    private static bool IsUsable(float[]? vector) =>
+        vector is { Length: EmbeddingSettings.Dimensions } && vector.All(float.IsFinite);
+
     private async Task<Result<T>> SendAsync<T>(
         HttpMethod method, string path, HttpContent? content, CancellationToken cancellationToken)
         where T : class
@@ -37,27 +58,27 @@ internal sealed partial class AiServiceClient(HttpClient http, ILogger<AiService
             using var response = await http.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return Fail(path, await ReadErrorCodeAsync(response, cancellationToken));
+                return Fail<T>(path, await ReadErrorCodeAsync(response, cancellationToken));
             }
 
             var value = await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken);
-            return value is null ? Fail(path, "invalid_response") : Result<T>.Success(value);
+            return value is null ? Fail<T>(path, "invalid_response") : Result<T>.Success(value);
         }
         catch (JsonException)
         {
-            return Fail(path, "invalid_response");
+            return Fail<T>(path, "invalid_response");
         }
         catch (HttpRequestException)
         {
-            return Fail(path, "unreachable");
+            return Fail<T>(path, "unreachable");
         }
         catch (BrokenCircuitException)
         {
-            return Fail(path, "circuit_open");
+            return Fail<T>(path, "circuit_open");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return Fail(path, "timeout");
+            return Fail<T>(path, "timeout");
         }
     }
 
@@ -75,7 +96,7 @@ internal sealed partial class AiServiceClient(HttpClient http, ILogger<AiService
         }
     }
 
-    private Error Fail(string path, string code)
+    private Result<T> Fail<T>(string path, string code)
     {
         LogFailure(path, code);
         return Error.Unavailable(code, "The AI service call failed.");
@@ -86,4 +107,8 @@ internal sealed partial class AiServiceClient(HttpClient http, ILogger<AiService
     private partial void LogFailure(string path, string code);
 
     private sealed record ErrorBody(string? Code);
+
+    private sealed record EmbeddingRequest(string Model, IReadOnlyList<string> Texts);
+
+    private sealed record EmbeddingResponse(string Model, float[][] Vectors);
 }

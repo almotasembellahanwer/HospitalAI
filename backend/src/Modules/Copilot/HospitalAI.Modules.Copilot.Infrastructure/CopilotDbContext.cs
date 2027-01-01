@@ -14,6 +14,7 @@ public sealed class CopilotDbContext(DbContextOptions<CopilotDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.HasPostgresExtension("vector");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CopilotDbContext).Assembly);
     }
 }

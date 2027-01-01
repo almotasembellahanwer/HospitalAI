@@ -15,6 +15,7 @@ public sealed class CopilotModule : IModule
     private const string ConnectionStringName = "Default";
     // Not "localhost": uvicorn listens on IPv4 only, and Windows spends about 2s trying IPv6 first.
     private const string DefaultAiServiceUrl = "http://127.0.0.1:8000";
+    private const string DefaultEmbeddingModel = "bge-m3";
 
     // Longer than the AI service's own 620s limit, so its error code arrives before this gives up.
     private static readonly TimeSpan AiServiceTimeout = TimeSpan.FromSeconds(640);
@@ -32,11 +33,20 @@ public sealed class CopilotModule : IModule
 
         services.AddDbContext<CopilotDbContext>(options => options.UseNpgsql(
             connectionString,
-            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", CopilotDbContext.Schema)));
+            npgsql =>
+            {
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", CopilotDbContext.Schema);
+                npgsql.UseVector();
+            }));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IAiSettingsRepository, AiSettingsRepository>();
         services.AddScoped<IAiSettingsReadModel, AiSettingsReadModel>();
         services.AddScoped<IAiAuditWriter, AiAuditWriter>();
+        services.AddScoped<IPassageIndex, PassageIndex>();
+        services.AddScoped<VisitIndexer>();
+        var embeddingModel = configuration["AiService:EmbeddingModel"];
+        services.AddSingleton(new EmbeddingSettings(
+            string.IsNullOrWhiteSpace(embeddingModel) ? DefaultEmbeddingModel : embeddingModel));
         services.AddScoped<AiCallRunner>();
         services.AddScoped<PatientSummaries>();
         services.AddSingleton<IAiSummaryCache, RedisAiSummaryCache>();
@@ -49,13 +59,15 @@ public sealed class CopilotModule : IModule
             services.AddHostedService<AiJobWorker>();
         }
 
-        var aiService = services.AddHttpClient<IAiClient, AiServiceClient>(client =>
+        void ConfigureAiService(HttpClient client)
         {
             client.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? DefaultAiServiceUrl);
             client.Timeout = AiServiceTimeout;
             client.DefaultRequestHeaders.Add(AiServiceClient.ApiKeyHeader, configuration["AiService:ApiKey"]);
-        });
-        AiServiceResilience.Add(aiService, configuration);
+        }
+
+        AiServiceResilience.Add(services.AddHttpClient<IAiClient, AiServiceClient>(ConfigureAiService), configuration);
+        AiServiceResilience.Add(services.AddHttpClient<IEmbeddingClient, AiServiceClient>(ConfigureAiService), configuration);
         services.AddCqrsHandlers(typeof(IAiSettingsRepository).Assembly);
     }
 
@@ -72,6 +84,13 @@ public sealed class CopilotModule : IModule
         {
             throw new InvalidOperationException(
                 "Cannot reach the PostgreSQL database to apply the copilot migration. Check ConnectionStrings:Default and that the database is running.",
+                exception);
+        }
+        catch (PostgresException exception) when (exception.MessageText.Contains("\"vector\"", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "Cannot create the PostgreSQL \"vector\" extension for the copilot migration. Use a server that has pgvector, " +
+                "such as the pgvector/pgvector:pg17 image, and a user that may create extensions.",
                 exception);
         }
     }
