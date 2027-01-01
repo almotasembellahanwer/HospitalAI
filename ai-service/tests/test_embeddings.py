@@ -106,6 +106,15 @@ def test_unavailable_or_unexpected_answer_is_503(client, answer):
 
 
 @respx.mock
+@pytest.mark.parametrize("status", [401, 403, 404, 429])
+def test_setup_faults_are_503(client, status):
+    respx.post(EMBED_URL).respond(status)
+    response = post(client)
+    assert response.status_code == 503
+    assert response.json()["code"] == "provider_unavailable"
+
+
+@respx.mock
 @pytest.mark.parametrize("status", [400, 413, 422])
 def test_rejected_texts_are_502(client, status):
     route = respx.post(EMBED_URL).respond(status, json={"error": "chest pain is too large"})

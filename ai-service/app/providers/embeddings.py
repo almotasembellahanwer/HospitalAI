@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field, StrictInt, ValidationError
 
 from app.providers.base import EmbeddingRejectedError, ProviderUnavailableError
 
+REJECTED_TEXT_STATUSES = {400, 413, 422}
+
 Number = Annotated[float, Field(strict=True, allow_inf_nan=False)]
 
 
@@ -31,7 +33,7 @@ class OpenAIEmbedder:
                 response = await client.post(
                     f"{self.base_url}/v1/embeddings", json={"model": model, "input": texts}
                 )
-            if response.is_client_error:
+            if response.status_code in REJECTED_TEXT_STATUSES:
                 raise EmbeddingRejectedError
             response.raise_for_status()
             items = _EmbeddingList.model_validate_json(response.content).data
