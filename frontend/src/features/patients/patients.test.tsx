@@ -591,6 +591,7 @@ describe('patient page layout', () => {
       en.patients.allergies,
       en.patients.conditions,
       en.copilot.summaryTitle,
+      en.copilot.ask.title,
       en.visits.history,
     ])
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)

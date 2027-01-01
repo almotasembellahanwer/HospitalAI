@@ -14,16 +14,16 @@ type AiJob<T> = {
 const reconnectDelayMs = 2000
 const lostResponseStatuses = [0, 502, 504]
 
-export async function runAiJob<T>(path: string, onProgress?: OnAiJobProgress): Promise<T> {
-  const job = await followJob<T>(await startJob(path), onProgress)
+export async function runAiJob<T>(path: string, onProgress?: OnAiJobProgress, body?: unknown): Promise<T> {
+  const job = await followJob<T>(await startJob(path, body), onProgress)
   if (job.status === 'Completed') return job.result as T
   const code = job.errorCode ?? 'ai_unavailable'
   throw new ApiError(code === 'ai_unavailable' ? 503 : 409, 'AI job failed', undefined, code)
 }
 
-async function startJob(path: string) {
+async function startJob(path: string, body?: unknown) {
   const headers = { 'Idempotency-Key': crypto.randomUUID() }
-  const start = () => api.post<{ jobId: string }>(path, undefined, headers)
+  const start = () => api.post<{ jobId: string }>(path, body, headers)
   try {
     return (await start()).jobId
   } catch (error) {

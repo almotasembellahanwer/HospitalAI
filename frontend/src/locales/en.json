@@ -97,7 +97,18 @@
     "draft": "Draft with AI",
     "drafting": "Drafting the note. This can take a minute or two...",
     "badge": "AI draft",
-    "confirmOverwrite": "Replace the current SOAP text with an AI draft?"
+    "confirmOverwrite": "Replace the current SOAP text with an AI draft?",
+    "ask": {
+      "title": "Ask about past visits",
+      "label": "Your question",
+      "hint": "Do not type names, phone numbers or record numbers.",
+      "submit": "Ask",
+      "tooLong": "Use at most 500 characters.",
+      "answering": "Searching the visits and writing the answer. This can take a minute or two...",
+      "notFound": "The past visits don't hold the answer to this question.",
+      "note": "AI answer. Model: {{model}}. Check it against the sources.",
+      "sources": "Sources"
+    }
   },
   "aiSettings": {
     "inUse": "In use",
