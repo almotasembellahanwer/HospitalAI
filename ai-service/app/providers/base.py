@@ -11,6 +11,14 @@ class UnknownProviderError(Exception):
         self.name = name
 
 
+class EmbeddingRejectedError(Exception):
+    pass
+
+
+class Embedder(Protocol):
+    async def embed(self, model: str, texts: list[str]) -> list[list[float]]: ...
+
+
 @runtime_checkable
 class LLMProvider(Protocol):
     name: str
