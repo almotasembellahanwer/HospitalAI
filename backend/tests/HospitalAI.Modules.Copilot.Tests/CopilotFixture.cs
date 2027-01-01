@@ -94,6 +94,8 @@ public sealed class StubAiService : HttpMessageHandler
 
 public sealed class CopilotHostFactory(string connectionString, string redis, StubAiService ai, int circuitMinimumCalls = 100_000) : WebApplicationFactory<Program>
 {
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -108,6 +110,12 @@ public sealed class CopilotHostFactory(string connectionString, string redis, St
         builder.UseSetting("AiService:RetryDelay", "00:00:00.001");
         builder.UseSetting("AiService:CircuitMinimumCalls", circuitMinimumCalls.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("AiService:CircuitBreakDuration", "00:00:01");
+        builder.UseSetting("VisitIndexing:Enabled", "false");
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)));

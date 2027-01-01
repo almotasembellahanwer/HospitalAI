@@ -9,7 +9,11 @@ public sealed class VisitIndexer(
     IPassageIndex index,
     EmbeddingSettings settings)
 {
-    public async Task<Result> IndexAsync(Guid patientId, Guid visitId, CancellationToken cancellationToken)
+    public Task<Result> IndexAsync(Guid patientId, Guid visitId, CancellationToken cancellationToken) =>
+        IndexAsync(patientId, visitId, () => Task.CompletedTask, cancellationToken);
+
+    public async Task<Result> IndexAsync(
+        Guid patientId, Guid visitId, Func<Task> beforeSave, CancellationToken cancellationToken)
     {
         var visits = await clinical.GetSignedVisitsAsync(patientId, [visitId], cancellationToken);
         if (visits.Count == 0)
@@ -30,6 +34,7 @@ public sealed class VisitIndexer(
             embedded.AddRange(batch.Zip(vectors.Value, (p, v) => new EmbeddedPassage(p.Section, p.Span.Start, p.Span.Length, v)));
         }
 
+        await beforeSave();
         await index.SaveVisitAsync(patientId, visitId, settings.Model, embedded, cancellationToken);
         return Result.Success();
     }

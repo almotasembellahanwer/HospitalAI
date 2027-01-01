@@ -59,6 +59,14 @@ public sealed class CopilotModule : IModule
             services.AddHostedService<AiJobWorker>();
         }
 
+        var indexing = VisitIndexOptions.From(configuration);
+        if (indexing.Enabled)
+        {
+            services.AddSingleton(indexing);
+            services.AddSingleton<RedisVisitIndexLock>();
+            services.AddHostedService<VisitIndexWorker>();
+        }
+
         void ConfigureAiService(HttpClient client)
         {
             client.BaseAddress = new Uri(configuration["AiService:BaseUrl"] ?? DefaultAiServiceUrl);

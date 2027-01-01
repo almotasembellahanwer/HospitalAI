@@ -29,6 +29,8 @@ public interface IAiJobStore
 
     Task<AiJobLease?> ClaimAsync();
 
+    Task<bool> HasUnfinishedAsync();
+
     Task<bool> RenewAsync(AiJobLease lease);
 
     Task<bool> CompleteAsync(AiJobLease lease, string resultJson);
