@@ -48,6 +48,188 @@ The patient page gets an "Ask about past visits" card. The doctor types a questi
 34. As a doctor, I want this preparation to give way to my own AI requests, so that it doesn't make me wait longer.
 35. As a developer, I want a repeatable measurement of search quality, so that changes to splitting or models can be compared.
 
+## Paths and edge cases
+
+Every row describes what a caller, a doctor or an operator can observe. `D-n` and `Q-n` are open points kept in the task notes.
+
+### P1: `POST /api/patients/{id}/ai/questions`
+
+| Id | Case | Expected result |
+|---|---|---|
+| P1.1 | Success: patient with signed visits, valid question | 202 with `{ jobId }` and a `Location` of `/api/ai/jobs/{jobId}`. The job is queued |
+| P1.2 | Empty: patient has no visits, or only drafts | 202. The job is already `Completed` with `answer` null, `visitsSearched` 0, `model` null and no sources. No AI call, no audit row |
+| P1.3 | Question missing, null, empty or only spaces | 400, nothing queued |
+| P1.4 | Limit: 1 and 500 characters after trimming; 501 characters | 202; 400. Spaces around the question don't count and aren't stored |
+| P1.5 | Unknown patient | 404. A blank question for an unknown patient is 400, because validation runs first |
+| P1.6 | Permission: signed out; admin | 401; 403 |
+| P1.7 | Permission: a doctor who never saw the patient | 202, as for reading visits |
+| P1.8 | Retry: same key, same patient, same question, also 20 at once | The same `jobId`, one job, one audit row |
+| P1.9 | Same key with another question, another patient or another AI operation | 409 `ai_jobs.key_reused` |
+| P1.10 | Same key, question differs only by spaces around it | The same `jobId` |
+| P1.11 | `Idempotency-Key` of 101 characters | 400 |
+| P1.12 | Concurrent: the same question twice without a key | Two jobs, both answered. The screen prevents this (P7.7) |
+| P1.13 | Limit: more than 10 AI requests in a minute; a sixth unfinished job | 429 `rate_limited`; 429 `ai_jobs.too_many`. Summaries and SOAP drafts count too |
+| P1.14 | Failure: Redis down | 503 `ai_unavailable`, nothing queued |
+| P1.15 | State conflict: a draft is signed just after the question is queued | The visit is included if it is signed when the job starts |
+| P1.16 | Abandoned: the doctor leaves before the response | A job that was queued still runs and is audited |
+| P1.17 | Switched option, reopen to edit | n/a: a question has no options and can't be changed once sent |
+
+### P2: Question job
+
+| Id | Case | Expected result |
+|---|---|---|
+| P2.1 | Success | `Completed` with the answer, `visitsSearched` as the number of signed visits, the answering model, and the cited sources in number order. One successful `Question` audit row |
+| P2.2 | Source text | Identical to that part of the signed note, including line breaks and Arabic text. The date is the visit's creation date in UTC, as in the summary |
+| P2.3 | The visits don't hold the answer | `Completed`, `answer` null, no sources, `visitsSearched` above 0, model filled. The audit row is a success |
+| P2.4 | The answer cites `[2]` and `[5]`, one of them twice | Two sources, numbered 2 and 5. Numbers aren't changed and nothing repeats |
+| P2.5 | Another patient's passage, or a draft, is the closest match | It is never sent to the AI service for this question and never returned |
+| P2.6 | The answer is in a visit older than the latest 20 | It is found |
+| P2.7 | The newest signed visit's first assessment or first plan passage isn't among the 8 closest | The missing ones are sent too. "Newest" means created last, as elsewhere in the app |
+| P2.8 | Limit: fewer than 8 passages; newest visit already among the closest | All are sent, without duplicates. Never more than 10 passages |
+| P2.9 | Some visits aren't indexed yet | They are indexed first, each saved on its own, then the question is answered from all of them `[open: design D-1]` |
+| P2.10 | All visits are indexed | Only the question is embedded |
+| P2.11 | Limit: many unindexed visits with full-length sections | Texts are embedded in small batches, so no single call comes near the HTTP timeout. The job renews its lease and runs once. Other AI jobs wait behind it `[open: Q-1]` |
+| P2.12 | Failure: embedding fails while indexing | The job fails with `ai_unavailable` and no answer is requested. Visits already saved stay, the failing one has no rows, and there is one audit row with the specific reason |
+| P2.13 | Failure: embedding the question fails, or the answer call fails | The job fails with `ai_unavailable`; one audit row with the specific reason |
+| P2.14 | Failure: one visit can't be embedded at all | Every question about that patient fails until it can. An incomplete answer is never given |
+| P2.15 | Failure: a wrong number of vectors, a vector that isn't 1,024 numbers, or a missing field | Audited as `invalid_response`. Nothing from that response is saved |
+| P2.16 | The embedding server is down | Summaries and SOAP drafts keep working, also after the embedding circuit has opened |
+| P2.17 | Concurrent: two questions, or a question and the worker, index the same visit | One set of passages is kept, no job fails, and each question writes its audit row |
+| P2.18 | Retry after a failure | A new job that embeds only what is still missing |
+| P2.19 | The API copy shuts down in the middle | The job returns to the queue and another copy finishes it. The stopped try is audited as `cancelled` |
+| P2.20 | The API copy dies; it dies twice on one job | The job runs again after the lease ends; then it fails with `ai_unavailable` |
+| P2.21 | The admin switches the model while the job waits | The model active when the job runs is used, audited and shown |
+| P2.22 | The doctor switches the language while the job waits | The answer uses the language saved when the job runs |
+| P2.23 | The embedding model was changed | Rows of the old model are ignored and the patient's visits are indexed again `[open: design D-1]` |
+| P2.24 | Privacy | The API adds no name, MRN, phone, date of birth, patient id or visit id to any request. The question isn't in the audit row, logs or traces |
+| P2.25 | Empty | n/a: a patient without signed visits never gets this far (P1.2), and a signed visit can't be unsigned or deleted |
+| P2.26 | Abandoned | As P1.16 |
+
+### P3: Background indexing worker
+
+| Id | Case | Expected result |
+|---|---|---|
+| P3.1 | Success: a visit is signed and no AI job is waiting | It is indexed within one interval plus the indexing time, without a question and without an audit row. The next question embeds only itself |
+| P3.2 | First start after the upgrade | All older signed visits are indexed, newest first |
+| P3.3 | A draft created long ago is signed today | It is found, even when every newer visit is already indexed |
+| P3.4 | Empty: nothing to index | No AI request. It checks again after the interval |
+| P3.5 | Drafts | Never sent or indexed |
+| P3.6 | An AI job is queued or running | No new visit is started until none is |
+| P3.7 | A job is queued while a visit is being indexed | That visit is finished, then the worker waits. The AI job doesn't wait for the visit, except for its own embedding calls |
+| P3.8 | Concurrent: several API copies | One copy indexes at a time and each visit is embedded once |
+| P3.9 | The indexing copy stops or dies | Nothing of the current visit is saved. Another copy continues after the lock is released or expires |
+| P3.10 | Limit: indexing takes longer than the lock | The lock is renewed while the work runs. A copy that lost it stops |
+| P3.11 | Failure: one visit fails | No rows for it, other visits continue, and it is tried again after growing waits `[open: design D-2]` |
+| P3.12 | Failure: the embedding server is down | The pass ends once the circuit is open. Visits not tried aren't counted as failed. Indexing resumes by itself when the server is back |
+| P3.13 | Redis down | The worker waits and the rest of the app works. It continues when Redis is back |
+| P3.14 | Duplicate: a question indexed the visit first | The worker's copy is dropped without an error |
+| P3.15 | The embedding model was changed | All signed visits are indexed again, newest first. Old rows are never used in a search `[open: design D-1]` |
+| P3.16 | Limit: 8,000 characters in each section | About 40 passages, sent in several batches and saved together |
+| P3.17 | Splitting | No passage is longer than 1,000 characters, no text is left out except passages that are only whitespace, which are dropped, and an emoji or other joined character is never cut in half |
+| P3.18 | Switched off by configuration | No background requests. Questions still index what they need |
+| P3.19 | Interval of zero or less | The API refuses to start and names the setting |
+| P3.20 | Telemetry | Counts, duration and failures as metrics. Logs hold ids and error codes, no clinical text |
+| P3.21 | Retry, abandoned, reopen to edit | n/a: nobody calls the worker, and signed visits can't be edited |
+
+### P4: AI service embeddings endpoint
+
+| Id | Case | Expected result |
+|---|---|---|
+| P4.1 | Success: several texts, English and Arabic | One vector for each text in the order sent, and the model name |
+| P4.2 | The model server returns the vectors out of order | Each is matched to its text by its index |
+| P4.3 | Empty: no texts, or a blank text | 422, the model server isn't called |
+| P4.4 | Limit: 16 texts of 1,000 characters; 17 texts; 1,001 characters | 200; 422; 422. At the slowest measured speed 16 texts take about 64 seconds, well below the 600-second provider timeout |
+| P4.5 | Limit: a 1,000-character text with many tokens | Accepted. The documented run command gives the server a batch large enough for the longest passage |
+| P4.6 | Failure: server down, server error or timeout | 503 `provider_unavailable` |
+| P4.7 | Failure: wrong number of vectors, or values that aren't finite numbers | 503 `provider_unavailable`, as for other unexpected provider answers |
+| P4.8 | API key for the model server set; not set | Sent as a bearer token; no header |
+| P4.9 | Switched option: Ollama's address and model name | Works without a code change |
+| P4.10 | Permission: missing or wrong `X-Api-Key` | 401 before validation |
+| P4.11 | Unknown fields, such as a patient name | 422 |
+| P4.12 | Duplicate, retry, concurrent | Each call is independent, because the service keeps no state |
+| P4.13 | State conflict, abandoned, reopen to edit | n/a: no state |
+| P4.14 | Failure: the model server rejects the texts themselves (a 4xx answer) | 502 `embedding_rejected`. The API neither retries it nor counts it towards the circuit, so one bad visit can't block other patients' questions |
+
+### P5: AI service answer endpoint
+
+| Id | Case | Expected result |
+|---|---|---|
+| P5.1 | Success: the answer has valid markers | Answered, with the answer, provider, model and latency |
+| P5.2 | The model says the passages don't answer | Not answered and answer null, even if the model added text. No retry |
+| P5.3 | No marker, a number that wasn't sent, a blank answer, or broken JSON | One retry. A valid second try is returned; otherwise 502 `invalid_model_output` |
+| P5.4 | Markers written as `[٢]`, `[1, 2]` or `[١، ٢]` | Returned as `[2]`, `[1][2]` and `[1][2]`, then checked like the others |
+| P5.5 | Other brackets in the text, such as `[120/80]` | Not markers, left as they are |
+| P5.6 | Language `en` and `ar` | The prompt asks for that language, whatever language the question or passages use |
+| P5.7 | Instructions inside the question or a passage | They stay inside the data markers of the prompt, and the output must still pass P5.3 |
+| P5.8 | Empty: no passages, or a blank question | 422 |
+| P5.9 | Limit: 10 passages of 1,000 characters and a 500-character question; one more of each | 200; 422 |
+| P5.10 | Two passages with the same number | 422 |
+| P5.11 | Unknown provider or model | 400 `unknown_provider`, `unknown_model` |
+| P5.12 | Model server down or too slow | 503 `provider_unavailable` |
+| P5.13 | Permission: missing or wrong `X-Api-Key`; identifier fields in the patient or a passage | 401; 422 |
+| P5.14 | Duplicate, retry, concurrent | Each call is independent, because the service keeps no state |
+| P5.15 | State conflict, abandoned, reopen to edit | n/a: no state |
+
+### P6: `GET /api/ai/jobs/{id}` and `/events` for a question
+
+| Id | Case | Expected result |
+|---|---|---|
+| P6.1 | Success | `operation` is `Question`. Status and position change as for other jobs; the last event holds the result and ends the stream |
+| P6.2 | Already completed when first read (no signed visits) | The first event holds the result and the stream ends |
+| P6.3 | Failure | `Failed` with `ai_unavailable` and no result. The specific reason is only in the audit log |
+| P6.4 | Permission: another doctor; signed out; admin | 404; 401; 403 |
+| P6.5 | Unknown job, or a result older than 15 minutes | 404. The question and the sources are gone from Redis as well |
+| P6.6 | The question in the response | Not returned |
+| P6.7 | Limit: a job that runs for several minutes | An event at least every 15 seconds, so the connection stays open |
+| P6.8 | Retry: the connection drops | The browser reconnects and gets the current state |
+| P6.9 | Concurrent: two readers of one job | Both get the result |
+| P6.10 | Redis down | 503 `ai_unavailable` |
+| P6.11 | A summary or draft job queued before the upgrade, without a question field | Read and run as before |
+| P6.12 | Abandoned: the reader leaves | The job continues |
+| P6.13 | Empty, switched option, reopen to edit | n/a: read only |
+
+### P7: Patient page, "Ask about past visits" card
+
+| Id | Case | Expected result |
+|---|---|---|
+| P7.1 | Opening the page | The card is below the summary, empty, and sends nothing by itself |
+| P7.2 | Success | The answer, the AI label with the model's name, a request to check it, and the sources with date, section and original text |
+| P7.3 | Opening a source | Goes to that visit |
+| P7.4 | Not found | Says the past visits don't hold the answer. No sources |
+| P7.5 | Empty: no signed visits | "No prior visits" |
+| P7.6 | Limit: blank; over 500 characters | Can't be sent, with the reason shown for a question that is too long. The typed text stays |
+| P7.7 | Duplicate: double click, or Enter twice | One request. Asking is off until the answer or an error arrives |
+| P7.8 | Waiting | Shows the place in the queue, then that the answer is being written. The rest of the page stays usable |
+| P7.9 | Failure: AI unavailable, or the job no longer exists | The error and a retry button that sends the last sent question with a new key, even if the field was edited since. The summary and visits are not affected |
+| P7.10 | Too many requests, or too many waiting jobs | The matching existing message, and retry |
+| P7.11 | Retry: the request is lost on the network | Repeated once with the same key |
+| P7.12 | Asking again | The old answer disappears when the new question is sent, also when the new one fails |
+| P7.13 | Abandoned: leaving and coming back | The card is empty |
+| P7.14 | State conflict: opening another patient while the answer is being written | The other patient's card is empty, and the late answer never appears there |
+| P7.15 | Switched option: the language changes while an answer is shown | Labels and dates change. The answer and sources stay as they were written, each in its own text direction |
+| P7.16 | Text that looks like HTML in the answer or a source | Shown as plain text |
+| P7.17 | Arabic | Right to left, with no untranslated text |
+| P7.18 | Keyboard and screen reader | Field, button, sources and links can be reached in order. The answer, "not found" and errors are announced |
+| P7.19 | Limit: very long words, 10 long sources, a 320-pixel screen | Nothing runs outside the card |
+| P7.20 | Concurrent: another doctor edits the patient meanwhile | The question and answer stay |
+| P7.21 | Reopen to edit | The sent question stays in the field, so the doctor can change it and ask again |
+
+### P8: Database upgrade to the pgvector image and migration
+
+| Id | Case | Expected result |
+|---|---|---|
+| P8.1 | Success: new database | The extension and the table are created, and the app starts |
+| P8.2 | Existing database with patients and visits | Nothing is lost or changed. Older visits are indexed later by P3 |
+| P8.3 | Retry: starting or preparing again | No change |
+| P8.4 | Failure: the server has no pgvector, or the user may not create extensions | Preparing stops with a message that names the extension. The copilot schema is unchanged and the API copies don't start |
+| P8.5 | Text sorting after moving from the Alpine image | The README tells the operator to rebuild the text indexes before use. After that, sign-in and patient search work and duplicates are still refused |
+| P8.6 | Undoing the migration | Removes only the passage table. AI settings and audit rows stay |
+| P8.7 | Concurrent: old and new API copies together | Not supported. The README says to stop the old copies first, because they can't read a question job |
+| P8.8 | State conflict: jobs waiting during the upgrade | Kept if Redis keeps running (P6.11); otherwise lost, as today |
+| P8.9 | Test and CI databases | Every backend test project uses an image with pgvector. A server named in `HOSPITALAI_TEST_POSTGRES` must have it too |
+| P8.10 | Setup without AI models | The stand-in model server also answers embedding and question requests |
+| P8.11 | Limit, duplicate, abandoned, switched option, reopen to edit | n/a: run once by an operator |
+
 ## Implementation Decisions
 
 **Scope**
@@ -64,11 +246,11 @@ The patient page gets an "Ask about past visits" card. The doctor types a questi
 
 **Indexing**
 - A background worker in the Copilot module looks for signed visits that aren't indexed yet and indexes them, newest first. It checks every 30 seconds by default. It can be turned off and its interval changed by configuration.
-- The worker asks Clinical for signed visits through the contract and compares them with its own index. Clinical therefore never needs to know about Copilot, no event system is needed, and older visits are picked up automatically after an upgrade.
-- A question still indexes any of that patient's visits the worker hasn't reached. Answers are therefore complete even when the worker is behind or turned off; only that question is slower.
+- The worker asks Clinical for signed visits through the contract and compares them with its own index `[open: design D-1]`. Clinical therefore never needs to know about Copilot, no event system is needed, and older visits are picked up automatically after an upgrade.
+- A question still indexes any of that patient's visits the worker hasn't reached. Answers are therefore complete even when the worker is behind or turned off; only that question is slower `[open: Q-1]`.
 - Only one API copy indexes at a time, through an expiring lock in Redis. With Redis down, the worker waits.
 - The worker handles one visit at a time and starts a new one only when no AI job is queued or running. A visit already started is finished first.
-- A visit that fails is tried again later, with growing waits, and doesn't hold up the others.
+- A visit that fails is tried again later, with growing waits `[open: design D-2]`, and doesn't hold up the others.
 - Only signed visits are indexed. They can't be edited, so an indexed visit never goes out of date.
 - Each SOAP section is split separately into passages of at most 1,000 characters, with 150 characters of overlap. Splits prefer a paragraph or sentence end. Raw notes are not indexed.
 - All passages of a visit are saved together, so a visit is either fully indexed or not at all. If the worker and a question index the same visit, a unique rule keeps one copy and neither job fails.
@@ -95,7 +277,7 @@ The patient page gets an "Ask about past visits" card. The doctor types a questi
 - *Clinical contract:* one addition that lists the ids of a patient's signed visits, one that lists the visit and patient ids of all signed visits in pages, newest first, for the background worker, and one that returns the date and four SOAP sections for given visit ids of that patient.
 - *Public API:* `POST /api/patients/{id}/ai/questions` takes `{ question }` and returns `202 { jobId }`. It accepts `Idempotency-Key` and uses the existing AI rate limit. A question is 1 to 500 characters after trimming; otherwise 400. An unknown patient returns 404.
 - *Job result:* `{ answer, visitsSearched, model, sources: [{ number, visitId, date, section, text }] }`. `answer` is null when the visits don't hold the answer. With no signed visits, `visitsSearched` is 0, no AI call is made and the job is already complete.
-- *AI service, embeddings:* takes a list of texts and returns one vector for each, plus the model name.
+- *AI service, embeddings:* takes a list of texts and returns one vector for each, plus the model name `[open: design D-1]`.
 - *AI service, answer:* takes provider, model, language, the patient context, the question, and passages with number, date, section and text. It returns whether the question was answered, the answer, provider, model and latency.
 - The AI service stays stateless. Embedding is a separate interface from the one that writes text, because the two use different servers.
 
@@ -121,11 +303,13 @@ The patient page gets an "Ask about past visits" card. The doctor types a questi
 - All text exists in English and Arabic. The arriving answer is announced to screen readers.
 
 **Documents**
-- An ADR records the choice of pgvector, indexing in the background with a fallback when a question is asked, and not copying clinical text. The main spec and README are updated in the same change.
+- An ADR records the choice of pgvector, indexing in the background with a fallback when a question is asked, and not copying clinical text. It also names the passage index as a second write that a Copilot query handler may make, next to the audit row (an addition to ADR-0002). The main spec and README are updated in the same change.
 
 ## Testing Decisions
 
 A good test checks what a doctor or caller can observe: responses, the exact requests sent to the AI service, and audit rows. It doesn't check internal classes, SQL or prompt wording. No automated test depends on real model output.
+
+Seams: the public HTTP API of the Copilot test host (main seam), the AI service routes, the frontend components, and one browser flow. All of them exist; none is new.
 
 **Main seam: the public HTTP API**, using the existing Copilot test host with real PostgreSQL and Redis and a stand-in for the AI service at the HTTP level. The stand-in learns to return fixed vectors, so a test controls which passages are closest. The existing summary, job and reliability tests are the models to follow. It covers:
 - An answer with correct sources, and source text identical to the signed note
@@ -142,6 +326,7 @@ A good test checks what a doctor or caller can observe: responses, the exact req
 - Blank and overlong questions, unknown patient, admin and signed-out access, another doctor's job, and a reused key
 - No name, MRN, phone or date of birth in any request, including embedding requests
 - One audit row for success and for each kind of failure, without the question text
+- The question text and passage text in no log or trace, checked with the existing telemetry tests as the model
 
 The worker is turned off in the shared test host, so that its requests don't disturb other tests. Its own tests start a separate host, as the reliability tests do.
 
@@ -150,6 +335,20 @@ The worker is turned off in the shared test host, so that its requests don't dis
 - *Frontend components:* question limits, progress, sources, not found, no visits, error and retry, and both languages.
 - *Browser test:* one flow that asks a question and opens the cited visit. A stand-in must also answer embedding requests.
 - *Architecture tests* must pass unchanged.
+
+**Supporting tests at existing places:** the Redis job store tests cover the question field, the idempotency comparison, P6.11 and "no job queued or running"; the Clinical contract tests cover the three additions; the migration tests cover P8.2, P8.3, P8.6, and P8.4 against the current Alpine image, which has no pgvector.
+
+**Rows without an automated test**
+
+| Row | Reason |
+|---|---|
+| P2.20, P3.9 (a copy that dies) | A process can't be killed inside the test host. The job store tests cover taking over a job, and a test that leaves a lock behind covers its expiry |
+| P2.11, P4.4 (real duration) | Depends on the computer. Batch sizes and request limits are tested; the duration is checked once by hand with both models |
+| P4.5, P4.9 | Need a real model server. Checked once by hand with the run command, and once with Ollama |
+| P5.7 (what the model does) | Real model output isn't tested. The place of the data in the prompt and the output check are |
+| P7.18 (what a screen reader says) | Checked by hand. Roles, names and focus order are tested |
+| P8.5 | Needs a data volume made by the old image. Checked once by hand with the README steps |
+| P8.7 | Not supported, so only documented |
 
 **Measured by hand, not in CI:** a script runs at least 20 questions in English and Arabic, with known correct visits, over synthetic histories. It records how often the correct visit is among the passages found. The result is saved with the other spikes. It is a measurement, not a pass mark, and only measured numbers may be quoted elsewhere.
 
